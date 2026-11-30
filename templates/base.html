@@ -197,6 +197,7 @@
   <a class="mobile-nav-item{% if request.endpoint == 'explore' %} is-active{% endif %}" href="{{ url_for('explore') }}" aria-label="اکسپلور"><i class="fa-solid fa-compass"></i><span>اکسپلور</span></a>
   <a class="mobile-nav-item{% if request.endpoint == 'compare' %} is-active{% endif %}" href="{{ url_for('compare') }}" aria-label="مقایسه"><i class="fa-solid fa-scale-balanced"></i><span>مقایسه</span></a>
   <a class="mobile-nav-item{% if request.endpoint == 'cinema' %} is-active{% endif %}" href="{{ url_for('cinema') }}" aria-label="سینما"><i class="fa-solid fa-clapperboard"></i><span>سینما</span></a>
+  <button type="button" class="mobile-nav-item kh-mobile-preferences" data-preferences-open aria-controls="kh-preferences-panel" aria-haspopup="dialog" aria-label="تنظیمات"><i class="fa-solid fa-sliders"></i><span>تنظیمات</span></button>
   {% if current_user %}<a class="mobile-nav-item{% if request.endpoint in ['profile','profile_settings'] %} is-active{% endif %}" href="{{ url_for('profile') }}" aria-label="حساب کاربری"><i class="fa-solid fa-user"></i><span>حساب</span></a>{% else %}<a class="mobile-nav-item" href="{{ url_for('login') }}" aria-label="ورود"><i class="fa-solid fa-user"></i><span>ورود</span></a>{% endif %}
 </nav>
 <aside class="kh-preferences-panel" id="kh-preferences-panel" role="dialog" aria-modal="true" aria-labelledby="kh-preferences-title" hidden>

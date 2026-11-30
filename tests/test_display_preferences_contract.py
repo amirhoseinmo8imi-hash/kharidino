@@ -74,3 +74,14 @@ def test_cinema_discovery_and_playback_require_active_licence_permissions():
     assert "featured_titles" in template
     assert 'name="q"' in template
     assert "type='movie'" in template or "type=\"movie\"" in template
+
+
+def test_authentication_backend_bounds_user_input():
+    app = read("app.py")
+    register = app[app.index('def register():'):app.index('@app.route(\n    "/login"', app.index('def register():'))]
+    login = app[app.index('def login():'):app.index('# =========================================================', app.index('def login():'))]
+    assert "len(email) <= 254" in register
+    assert "re.fullmatch" in register
+    assert "8 <= len(password) <= 128" in register
+    assert "len(name) > 120" in register
+    assert "len(password) > 128" in login

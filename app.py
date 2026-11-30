@@ -3647,7 +3647,7 @@ def register():
 
         valid_email = (
             len(email) <= 254
-            and re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", email) is not None
+            and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) is not None
         )
         if (
             not name

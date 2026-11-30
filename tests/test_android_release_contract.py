@@ -28,3 +28,11 @@ def test_android_app_version_increments_for_bundle_refresh():
 
     assert "versionCode = 5" in gradle
     assert 'versionName = "1.0.3"' in gradle
+
+
+def test_android_bundle_contains_the_runtime_payment_adapter():
+    gradle = (ROOT / "mobile_app/android/app/build.gradle.kts").read_text(encoding="utf-8")
+    payment = (ROOT / "payment.py").read_text(encoding="utf-8")
+
+    assert 'from payment_gateways import NextPayGateway' in payment
+    assert '"payment_gateways.py"' in gradle

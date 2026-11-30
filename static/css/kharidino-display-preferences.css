@@ -1,6 +1,6 @@
 /* Personal display preferences */
 :root{--kh-user-font-scale:1}
-body{font-size:calc(1rem * var(--kh-user-font-scale,1))}
+html{font-size:calc(16px * var(--kh-user-font-scale,1))}
 html[data-kh-font="tahoma"] body,html[data-kh-font="tahoma"] body button,html[data-kh-font="tahoma"] body input,html[data-kh-font="tahoma"] body select,html[data-kh-font="tahoma"] body textarea{font-family:Tahoma,Arial,sans-serif!important}
 html[data-kh-font="arial"] body,html[data-kh-font="arial"] body button,html[data-kh-font="arial"] body input,html[data-kh-font="arial"] body select,html[data-kh-font="arial"] body textarea{font-family:Arial,Tahoma,sans-serif!important}
 .kh-preferences-trigger{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 12px;border:1px solid var(--kh-ux-line,#e4e7ec);border-radius:12px;background:var(--kh-ux-card,#fff);color:inherit;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
@@ -39,3 +39,9 @@ body.kh-modern-dark .kh-pref-group select{background:#202833;border-color:#36414
 @keyframes khPrefIn{from{transform:translateX(-22px);opacity:.5}to{transform:translateX(0);opacity:1}}
 @media(max-width:720px){.kh-preferences-trigger span{display:none}.kh-preferences-trigger{width:38px;padding:0}.kh-preferences-card{padding:19px}.kh-preferences-panel{justify-content:stretch}.kh-preferences-card{width:100%}}
 @media(prefers-reduced-motion:reduce){.kh-preferences-card{animation:none}}
+
+.kh-mobile-preferences{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.kh-mobile-preferences:focus-visible,.kh-preferences-trigger:focus-visible,.kh-pref-choice-row button:focus-visible{outline:3px solid rgba(211,24,82,.35);outline-offset:3px}
+body.kh-pref-compact .kh-cinema-grid,body.kh-pref-compact .kh-explore-grid,body.kh-pref-compact .kh-home-category-groups{gap:8px!important}
+body.kh-pref-compact .kh-cinema-card-body,body.kh-pref-compact .kh-explore-product-body{padding:8px!important}
+body.kh-pref-reduced-motion *,body.kh-pref-reduced-motion *::before,body.kh-pref-reduced-motion *::after{scroll-behavior:auto!important}

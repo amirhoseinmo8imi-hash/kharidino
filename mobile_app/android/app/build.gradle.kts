@@ -84,14 +84,16 @@ android {
     val configuredBaseUrl = (project.findProperty("kharidinoBaseUrl") as String?)
         ?.trim()
         ?.trimEnd('/')
-    val baseUrl = (configuredBaseUrl ?: "http://10.0.2.2:5000") + "/"
+    // The Android app runs Flask inside the same process/device. Keep the
+    // native Retrofit client aligned with MainActivity's embedded loopback host.
+    val baseUrl = (configuredBaseUrl ?: "http://127.0.0.1:8765") + "/"
 
     defaultConfig {
         applicationId = "com.kharidino.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.2"
+        versionCode = 5
+        versionName = "1.0.3"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }

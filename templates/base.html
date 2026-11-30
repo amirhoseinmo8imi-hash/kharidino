@@ -92,7 +92,7 @@
       {% else %}
       <a class="km-action" href="{{ url_for('login') }}"><i class="fa-solid fa-right-to-bracket"></i><span>ورود / ثبت‌نام</span></a>
       {% endif %}
-      <button type="button" class="kh-theme-toggle" data-theme-toggle aria-pressed="false" aria-label="فعال‌کردن حالت تاریک" title="حالت تاریک"><i class="fa-solid fa-moon kh-theme-moon" aria-hidden="true"></i><i class="fa-solid fa-sun kh-theme-sun" aria-hidden="true"></i></button><a class="km-action km-action--cart" href="{{ url_for('cart') }}"><i class="fa-solid fa-cart-shopping"></i><span>سبد خرید</span>{% if cart_count %}<b class="km-cart-badge">{{ cart_count }}</b>{% endif %}</a>
+      <button type="button" class="kh-theme-toggle" data-theme-toggle aria-pressed="false" aria-label="فعال‌کردن حالت تاریک" title="حالت تاریک"><i class="fa-solid fa-moon kh-theme-moon" aria-hidden="true"></i><i class="fa-solid fa-sun kh-theme-sun" aria-hidden="true"></i></button><button type="button" class="kh-preferences-trigger" data-preferences-open aria-haspopup="dialog" aria-controls="kh-preferences-panel" aria-label="تنظیمات نمایش"><i class="fa-solid fa-sliders"></i><span>تنظیمات نمایش</span></button><a class="km-action km-action--cart" href="{{ url_for('cart') }}"><i class="fa-solid fa-cart-shopping"></i><span>سبد خرید</span>{% if cart_count %}<b class="km-cart-badge">{{ cart_count }}</b>{% endif %}</a>
     </div>
   </div>
   <nav class="km-nav" aria-label="ناوبری فروشگاه"><div class="km-nav-inner">

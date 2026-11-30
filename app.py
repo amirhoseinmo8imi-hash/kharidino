@@ -3645,8 +3645,17 @@ def register():
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
 
-        if not name or not email or len(password) < 8:
-            flash("نام، ایمیل و رمز عبور حداقل ۸ کاراکتری الزامی است.", "warning")
+        valid_email = (
+            len(email) <= 254
+            and re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", email) is not None
+        )
+        if (
+            not name
+            or len(name) > 120
+            or not valid_email
+            or not (8 <= len(password) <= 128)
+        ):
+            flash("نام معتبر، ایمیل صحیح و رمز عبور بین ۸ تا ۱۲۸ کاراکتر وارد کن.", "warning")
             return render_template("auth.html", mode="register")
 
         if User.query.filter_by(email=email).first():
@@ -3698,9 +3707,11 @@ def login():
             ""
         )
 
-        user = User.query.filter_by(
-            email=email
-        ).first()
+        if not email or len(email) > 254 or not password or len(password) > 128:
+            flash("ایمیل یا رمز عبور نادرست است.", "warning")
+            return render_template("auth.html", mode="login")
+
+        user = User.query.filter_by(email=email).first()
 
         if (
             user

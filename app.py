@@ -2711,9 +2711,13 @@ def admin_cinema():
 
 @app.route("/cinema")
 def cinema():
-    """Show only titles with an active, in-date metadata display licence."""
+    """Discover published cinema titles only when a valid display licence exists."""
     now = datetime.utcnow()
-    cinema_titles = (
+    q = (request.args.get("q") or "").strip()[:100]
+    content_type = (request.args.get("type") or "all").strip()
+    if content_type not in {"all", "movie", "series"}:
+        content_type = "all"
+    query = (
         CinemaTitle.query
         .join(CinemaLicense, CinemaLicense.title_id == CinemaTitle.id)
         .join(CinemaProvider, CinemaProvider.id == CinemaLicense.provider_id)
@@ -2727,11 +2731,30 @@ def cinema():
             db.or_(CinemaLicense.valid_until.is_(None), CinemaLicense.valid_until >= now),
         )
         .distinct()
-        .order_by(CinemaTitle.featured.desc(), CinemaTitle.created_at.desc())
-        .limit(36)
+    )
+    if content_type != "all":
+        query = query.filter(CinemaTitle.content_type == content_type)
+    if q:
+        term = f"%{q}%"
+        query = query.filter(db.or_(
+            CinemaTitle.title.ilike(term),
+            CinemaTitle.original_title.ilike(term),
+            CinemaTitle.synopsis.ilike(term),
+            CinemaTitle.genres.ilike(term),
+        ))
+    cinema_titles = (
+        query.order_by(CinemaTitle.featured.desc(), CinemaTitle.created_at.desc())
+        .limit(48)
         .all()
     )
-    return render_template("cinema.html", cinema_titles=cinema_titles)
+    featured_titles = [title for title in cinema_titles if title.featured][:6]
+    return render_template(
+        "cinema.html",
+        cinema_titles=cinema_titles,
+        featured_titles=featured_titles,
+        q=q,
+        content_type=content_type,
+    )
 
 
 

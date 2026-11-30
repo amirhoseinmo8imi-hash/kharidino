@@ -57,6 +57,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-special-hubs-2026.css', v='2026-10-04-1') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-unified-app-2026.css', v='2026-11-28-5') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-navigation-system.css', v='2026-11-28-2') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-display-preferences.css', v='2026-11-30-1') }}">
 </head>
 <body class="{% if request.endpoint in ['login', 'register'] %}kh-auth-shell{% elif request.endpoint == 'home' %}kh-home-page{% elif request.endpoint and request.endpoint.startswith('admin') %}kh-admin-page{% else %}kh-inner-page{% endif %}">
 {% if config.get('KHARIDINO_ANDROID_LOCAL') %}
@@ -275,4 +276,5 @@ if(sameOrigin && !headers.has('X-CSRF-Token'))headers.set('X-CSRF-Token',token);
  check();setInterval(check,3000);
 })();
 </script>
+<script src="{{ url_for('static', filename='js/kharidino-display-preferences.js', v='2026-11-30-1') }}" defer></script>
 </body></html>

@@ -1,3 +1,4 @@
+import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,3 +37,22 @@ def test_android_bundle_contains_the_runtime_payment_adapter():
 
     assert 'from payment_gateways import NextPayGateway' in payment
     assert '"payment_gateways.py"' in gradle
+
+
+def test_android_bundle_includes_local_modules_imported_by_runtime_entrypoints():
+    gradle = (ROOT / "mobile_app/android/app/build.gradle.kts").read_text(encoding="utf-8")
+
+    for entrypoint in ("run_kharidino.py", "payment.py"):
+        tree = ast.parse((ROOT / entrypoint).read_text(encoding="utf-8"))
+        imported_roots = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported_roots.update(alias.name.split(".")[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported_roots.add(node.module.split(".")[0])
+
+        for module in imported_roots:
+            if (ROOT / f"{module}.py").is_file():
+                assert f'"{module}.py"' in gradle, f"{module}.py is missing from the Android asset bundle"
+            elif module == "mobile_app":
+                assert 'include("mobile_app/api/**")' in gradle

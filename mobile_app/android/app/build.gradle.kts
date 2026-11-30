@@ -43,6 +43,7 @@ val prepareKharidinoWebsiteAssets by tasks.registering(Sync::class) {
             "order_state_machine.py",
             "order_cancellation.py",
             "payment.py",
+            "payment_gateways.py",
             "button_flow_hardening.py",
             "refund_settlement_hardening.py",
             "return_refund_bridge.py",

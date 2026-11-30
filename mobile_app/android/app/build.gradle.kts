@@ -19,7 +19,7 @@ chaquopy {
 
 val websiteBundleDir = layout.buildDirectory.dir("generated/kharidinoAssets")
 val prepareKharidinoWebsiteAssets by tasks.registering(Sync::class) {
-    val repositoryRoot = projectDir.resolve("../../..").canonicalFile
+    val repositoryRoot = projectDir.resolve("../..").canonicalFile
     from(repositoryRoot) {
         include(
             "app.py",
@@ -75,6 +75,20 @@ val prepareKharidinoWebsiteAssets by tasks.registering(Sync::class) {
         exclude("**/*.db", "**/*.sqlite", "**/*.sqlite3", "**/.kharidino-secret")
     }
     into(websiteBundleDir.map { it.dir("kharidino") })
+    doLast {
+        val bundledRoot = websiteBundleDir.get().dir("kharidino").asFile
+        val requiredFiles = listOf(
+            "app.py",
+            "run_kharidino.py",
+            "templates/base.html",
+            "static/js/main.js",
+            "mobile_app/api/mobile_api.py"
+        )
+        val missingFiles = requiredFiles.filterNot { File(bundledRoot, it).isFile }
+        check(missingFiles.isEmpty()) {
+            "Kharidino Android bundle is incomplete. Missing: ${missingFiles.joinToString()}"
+        }
+    }
 }
 
 android {

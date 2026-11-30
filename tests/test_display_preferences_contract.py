@@ -27,6 +27,9 @@ def test_display_preferences_cover_theme_typography_scale_and_accessibility():
     for marker in ("localStorage", "kharidino-display-preferences", "prefers-color-scheme",
                    "kh-modern-dark", "kh-pref-compact", "kh-pref-reduced-motion"):
         assert marker in script
+    assert "prefs.size=Math.max(90,Math.min(120" in script
+    assert "prefs.theme='system'" in script
+    assert "prefs.font='system'" in script
     assert "html{font-size:calc(16px * var(--kh-user-font-scale,1))}" in css
 
 

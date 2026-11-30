@@ -8,6 +8,9 @@
   var defaults={theme:'system',font:'system',size:100,compact:false,reducedMotion:false};
   var prefs=Object.assign({},defaults);
   try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
+  if(['light','dark','system'].indexOf(prefs.theme)<0)prefs.theme='system';
+  if(['system','tahoma','arial'].indexOf(prefs.font)<0)prefs.font='system';
+  prefs.size=Math.max(90,Math.min(120,Number(prefs.size)||100));
   var media=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
   function resolvedTheme(){return prefs.theme==='system'?(media&&media.matches?'dark':'light'):prefs.theme;}
   function save(){try{localStorage.setItem(KEY,JSON.stringify(prefs));}catch(e){}}

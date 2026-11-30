@@ -40,6 +40,8 @@ jobs:
           gradle-version: 8.9
       - name: Build Debug APK
         run: gradle assembleDebug
+      - name: Verify Debug APK
+        run: test -s app/build/outputs/apk/debug/app-debug.apk
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -48,7 +50,6 @@ jobs:
           if-no-files-found: error
 
   build-release:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -71,9 +72,11 @@ jobs:
           gradle-version: 8.9
       - name: Build Release APK
         run: gradle assembleRelease
-      - name: Upload Release APK
+      - name: Verify Release APK
+        run: test -s app/build/outputs/apk/release/app-release-unsigned.apk
+      - name: Upload unsigned Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: kharidino-release-apk
+          name: kharidino-release-unsigned-apk
           path: mobile_app/android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error

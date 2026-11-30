@@ -31,6 +31,6 @@ def test_android_cleartext_is_restricted_to_loopback_and_backup_is_disabled():
     assert 'base-config cleartextTrafficPermitted="false"' in network
     assert re.search(
         r'<domain-config cleartextTrafficPermitted="true">\s*'
-        r'<domain includeSubdomains="false">127\\.0\\.0\\.1</domain>',
+        r'<domain includeSubdomains="false">127\.0\.0\.1</domain>',
         network,
     )

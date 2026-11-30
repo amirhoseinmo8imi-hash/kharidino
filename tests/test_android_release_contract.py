@@ -27,8 +27,8 @@ def test_android_release_workflow_builds_and_uploads_both_variants():
 def test_android_app_version_increments_for_bundle_refresh():
     gradle = (ROOT / "mobile_app/android/app/build.gradle.kts").read_text(encoding="utf-8")
 
-    assert "versionCode = 5" in gradle
-    assert 'versionName = "1.0.3"' in gradle
+    assert "versionCode = 6" in gradle
+    assert 'versionName = "1.0.4"' in gradle
 
 
 def test_android_bundle_contains_the_runtime_payment_adapter():
@@ -56,3 +56,12 @@ def test_android_bundle_includes_local_modules_imported_by_runtime_entrypoints()
                 assert f'"{module}.py"' in gradle, f"{module}.py is missing from the Android asset bundle"
             elif module == "mobile_app":
                 assert 'include("mobile_app/api/**")' in gradle
+
+
+def test_android_manifest_only_allows_cleartext_for_loopback():
+    manifest = (ROOT / "mobile_app/android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+    network = (ROOT / "mobile_app/android/app/src/main/res/xml/network_security_config.xml").read_text(encoding="utf-8")
+
+    assert 'android:usesCleartextTraffic="false"' in manifest
+    assert 'cleartextTrafficPermitted="false"' in network
+    assert '<domain includeSubdomains="false">127.0.0.1</domain>' in network

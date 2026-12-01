@@ -90,8 +90,76 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
         return code if _gtin_checksum_valid(code) else None
 
     def external_barcode_lookup(code):
-        # Open Facts databases are community-maintained; coverage is strongest
-        # for food/beauty/pet products and is not guaranteed for every retail item.
+        # Free public sources are queried in category-aware order. No provider
+        # is treated as a complete global product registry.
+        # ISBN-13 books: Google Books and Open Library are public, keyless sources.
+        if code.startswith(("978", "979")) and len(code) == 13:
+            try:
+                response = requests.get(
+                    "https://www.googleapis.com/books/v1/volumes",
+                    params={"q": "isbn:" + code, "maxResults": 1},
+                    timeout=(2.5, 5),
+                    headers={"User-Agent": "Kharidino/1.1"},
+                )
+                if response.status_code == 200:
+                    books = response.json().get("items") or []
+                    if books:
+                        info = books[0].get("volumeInfo") or {}
+                        name = (info.get("title") or "").strip()
+                        if name:
+                            image_links = info.get("imageLinks") or {}
+                            image = image_links.get("thumbnail") or image_links.get("smallThumbnail") or ""
+                            return {
+                                "found": True, "source": "google_books", "barcode": code,
+                                "name": name[:200],
+                                "brand": (", ".join(info.get("authors") or []))[:160],
+                                "description": (info.get("description") or "")[:1200],
+                                "image": image.replace("http://", "https://", 1),
+                                "image_attribution": "Google Books",
+                                "category": ", ".join(info.get("categories") or [])[:300],
+                                "quantity": str(info.get("pageCount") or "")[:100],
+                                "external_url": info.get("infoLink") or ("https://books.google.com/books?vid=ISBN" + code),
+                                "attributes": {
+                                    "authors": info.get("authors") or [],
+                                    "publisher": info.get("publisher") or "",
+                                    "published_date": info.get("publishedDate") or "",
+                                    "page_count": info.get("pageCount"),
+                                    "language": info.get("language") or "",
+                                    "isbn": code,
+                                },
+                            }
+            except (requests.RequestException, ValueError, TypeError):
+                pass
+            try:
+                response = requests.get(
+                    "https://openlibrary.org/api/books",
+                    params={"bibkeys": "ISBN:" + code, "format": "json", "jscmd": "data"},
+                    timeout=(2.5, 5),
+                    headers={"User-Agent": "Kharidino/1.1 (barcode product lookup)"},
+                )
+                if response.status_code == 200:
+                    book = response.json().get("ISBN:" + code) or {}
+                    name = (book.get("title") or "").strip()
+                    if name:
+                        cover = book.get("cover") or {}
+                        authors = [a.get("name", "") for a in book.get("authors") or []]
+                        return {
+                            "found": True, "source": "open_library", "barcode": code,
+                            "name": name[:200], "brand": ", ".join(authors)[:160],
+                            "description": "", "image": cover.get("large") or cover.get("medium") or cover.get("small") or "",
+                            "image_attribution": "Open Library",
+                            "category": ", ".join(book.get("subjects") or [])[:300],
+                            "quantity": str(book.get("number_of_pages") or "")[:100],
+                            "external_url": book.get("url") or ("https://openlibrary.org/isbn/" + code),
+                            "attributes": {
+                                "authors": authors, "publisher": ", ".join(p.get("name", "") for p in book.get("publishers") or []),
+                                "published_date": book.get("publish_date") or "", "page_count": book.get("number_of_pages"),
+                                "isbn": code,
+                            },
+                        }
+            except (requests.RequestException, ValueError, TypeError):
+                pass
+
         providers = (
             ("open_food_facts", "https://world.openfoodfacts.org/api/v3/product/{code}"),
             ("open_products_facts", "https://world.openproductsfacts.org/api/v2/product/{code}.json"),
@@ -124,6 +192,18 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                     "category": (item.get("categories") or "")[:300],
                     "quantity": (item.get("quantity") or "")[:100],
                     "external_url": "https://world.openfoodfacts.org/product/" + code,
+                    "attributes": {
+                        "manufacturer": item.get("manufacturing_places") or item.get("manufacturing_places_tags") or "",
+                        "origins": item.get("origins") or "",
+                        "countries": item.get("countries") or "",
+                        "packaging": item.get("packaging") or "",
+                        "ingredients": item.get("ingredients_text_fa") or item.get("ingredients_text") or "",
+                        "allergens": item.get("allergens") or "",
+                        "labels": item.get("labels") or "",
+                        "stores": item.get("stores") or "",
+                        "nutriments": item.get("nutriments") or {},
+                        "nutrition_grade": item.get("nutrition_grade_fr") or item.get("nutriscore_grade") or "",
+                    },
                 }
             except (requests.RequestException, ValueError, TypeError):
                 continue
@@ -160,7 +240,14 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                 description=result.get("description", ""), image_url=result.get("image", ""),
             )
             db.session.add(cached)
-            db.session.commit()
+            try:
+                db.session.commit()
+            except Exception:
+                # A concurrent request may have cached the same unique GTIN.
+                db.session.rollback()
+                existing_cache = ProductBarcode.query.filter_by(code=normalized).first()
+                if existing_cache and existing_cache.status == "external":
+                    result["cached"] = True
         return jsonify(result)
 
     @bp.post("/barcode/submit")

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import requests
 from PIL import Image
-from flask import Blueprint, jsonify, request, session, render_template
+from flask import Blueprint, jsonify, request, session, render_template, abort
 
 
 def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode=None):
@@ -325,5 +325,15 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
     if "barcode_scan_page" not in app.view_functions:
         app.add_url_rule("/scan", endpoint="barcode_scan_page",
                          view_func=lambda: render_template("barcode_scan.html"), methods=["GET"])
+
+    def barcode_admin_page():
+        user = db.session.get(__import__("app").User, session.get("user_id")) if session.get("user_id") else None
+        if not user or user.role != "admin":
+            abort(403)
+        return render_template("admin_barcode_submissions.html")
+
+    if "admin_barcode_submissions_page" not in app.view_functions:
+        app.add_url_rule("/admin/barcode-submissions", endpoint="admin_barcode_submissions_page",
+                         view_func=barcode_admin_page, methods=["GET"])
     app.register_blueprint(bp)
     return app

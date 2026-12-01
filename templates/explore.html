@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}اکسپلور خریدینو | {{ site_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-explore-modern.css', v='2026-11-30-1') }}">{% endblock %}
+{% block content %}
+<section class="khx-page kh-explore-modern">
+  <header class="kh-explore-hero">
+    <div class="kh-explore-copy"><span class="kh-explore-kicker"><i class="fa-solid fa-compass"></i> KHARIDINO DISCOVER</span><h1>الهام بگیر،<br><strong>کشف کن، انتخاب کن.</strong></h1><p>بین محصولات و دسته‌های واقعی خریدینو بگرد؛ تازه‌ها را پیدا کن و قبل از خرید، قیمت‌ها را با هم مقایسه کن.</p>
+      <form class="kh-explore-search" method="get" action="{{ url_for('explore') }}"><i class="fa-solid fa-magnifying-glass"></i><input type="search" name="q" value="{{ q }}" placeholder="دنبال چه چیزی می‌گردی؟" aria-label="جستجو در اکسپلور"><input type="hidden" name="category" value="{{ category_id }}"><input type="hidden" name="sort" value="{{ sort }}"><button type="submit">کشف کن</button></form>
+      <div class="kh-explore-points"><span><i class="fa-solid fa-box-open"></i> کالاهای ثبت‌شده</span><span><i class="fa-solid fa-tags"></i> مقایسه پیشنهادها</span><span><i class="fa-solid fa-shield-halved"></i> انتخاب آگاهانه</span></div>
+    </div>
+    <div class="kh-explore-art" aria-hidden="true"><div class="kh-explore-ring ring-one"></div><div class="kh-explore-ring ring-two"></div><div class="kh-explore-core"><img src="{{ url_for('static', filename='icons/icon-192.svg') }}" alt=""></div><span class="kh-explore-float float-one"><i class="fa-solid fa-bag-shopping"></i></span><span class="kh-explore-float float-two"><i class="fa-solid fa-tag"></i></span><span class="kh-explore-float float-three"><i class="fa-solid fa-star"></i></span></div>
+  </header>
+
+  <section class="kh-explore-discovery">
+    <div class="kh-explore-section-head"><div><span class="kh-explore-eyebrow">BROWSE BY INTEREST</span><h2>از کجا شروع کنیم؟</h2><p>یک دسته را انتخاب کن یا همه پیشنهادها را ببین.</p></div><a href="{{ url_for('catalog_products') }}">همه کالاها <i class="fa-solid fa-arrow-left"></i></a></div>
+    <nav class="kh-explore-category-rail" aria-label="دسته‌بندی‌ها">
+      <a class="{% if not category_id %}is-active{% endif %}" href="{{ url_for('explore', q=q, sort=sort) }}"><i class="fa-solid fa-border-all"></i> همه</a>
+      {% for category in categories %}<a class="{% if category_id == category.id|string %}is-active{% endif %}" href="{{ url_for('explore', category=category.id, q=q, sort=sort) }}"><i class="fa-solid {{ category.icon or 'fa-box' }}"></i>{{ category.name }}</a>{% endfor %}
+    </nav>
+  </section>
+
+  <section class="kh-explore-results">
+    <div class="kh-explore-section-head"><div><span class="kh-explore-eyebrow">FRESH FINDS</span><h2>{% if q %}نتایج «{{ q }}»{% elif selected_category %}{{ selected_category.name }}{% else %}تازه‌های خریدینو{% endif %}</h2><p>{{ products|length }} محصول در این فهرست</p></div>
+      <form method="get" action="{{ url_for('explore') }}" class="kh-explore-sort"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="category" value="{{ category_id }}"><label for="kh-explore-sort">مرتب‌سازی</label><select id="kh-explore-sort" name="sort" onchange="this.form.submit()"><option value="newest" {% if sort == 'newest' %}selected{% endif %}>جدیدترین</option><option value="price_low" {% if sort == 'price_low' %}selected{% endif %}>ارزان‌ترین</option><option value="price_high" {% if sort == 'price_high' %}selected{% endif %}>گران‌ترین</option></select></form>
+    </div>
+    {% if products %}
+    <div class="kh-explore-grid">
+      {% for product in products %}
+      <article class="kh-explore-product">
+        <a class="kh-explore-product-image" href="{{ url_for('product_detail', product_id=product.id) }}">{% if product.image %}<img src="{{ product_image_url(product) }}" alt="{{ product.name }}" loading="lazy">{% else %}<span><i class="fa-solid fa-cube"></i></span>{% endif %}<b>کالای ثبت‌شده</b></a>
+        <div class="kh-explore-product-body">{% if product.category %}<small>{{ product.category.name }}</small>{% endif %}<h3><a href="{{ url_for('product_detail', product_id=product.id) }}">{{ product.name }}</a></h3><div class="kh-explore-price"><strong>{{ lowest_price(product)|money }}</strong><span>تومان</span></div><div class="kh-explore-product-actions"><a href="{{ url_for('product_detail', product_id=product.id) }}">جزئیات کالا <i class="fa-solid fa-arrow-left"></i></a><a href="{{ url_for('compare') }}" aria-label="مقایسه قیمت"><i class="fa-solid fa-scale-balanced"></i></a></div></div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="kh-explore-empty"><span><i class="fa-solid fa-compass"></i></span><h3>چیزی برای نمایش پیدا نشد</h3><p>عبارت جستجو را تغییر بده یا از دسته‌های دیگر دیدن کن.</p><a href="{{ url_for('explore') }}">پاک‌کردن فیلترها</a></div>
+    {% endif %}
+  </section>
+</section>
+{% endblock %}

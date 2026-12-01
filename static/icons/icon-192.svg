@@ -1,6 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="خریدینو">
-  <rect width="192" height="192" rx="42" fill="#050816"/>
-  <circle cx="96" cy="96" r="68" fill="#6c5ce7"/>
-  <path d="M55 66h12l8 58h50l14-42H73" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="86" cy="143" r="7" fill="#fff"/><circle cx="124" cy="143" r="7" fill="#fff"/>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4c9a"/><stop offset=".48" stop-color="#f20b62"/><stop offset="1" stop-color="#a80045"/></linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".48"/><stop offset=".38" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#520024" stop-opacity=".28"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff2a6"/><stop offset=".45" stop-color="#ffc13d"/><stop offset="1" stop-color="#db7800"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="3.4559999999999995" /></filter>
+  </defs>
+  <rect x="6.720000000000001" y="6.720000000000001" width="178.56" height="178.56" rx="44.160000000000004" fill="#07142d"/>
+  <rect x="13.440000000000001" y="10.56" width="165.12" height="170.88" rx="40.32" fill="#69002d" opacity=".8"/>
+  <rect x="13.440000000000001" y="8.64" width="165.12" height="168.96" rx="40.32" fill="url(#tile)" stroke="#ff9bc5" stroke-width="2.3040000000000003"/>
+  <path d="M 19.200000000000003 48 Q 23.04 13.440000000000001 59.519999999999996 13.440000000000001 H 142.07999999999998 Q 168.96 13.440000000000001 176.64000000000001 38.400000000000006 V 80.64 Q 111.35999999999999 53.760000000000005 19.200000000000003 111.35999999999999 Z" fill="url(#shine)"/>
+  <path d="M 48 55.67999999999999 H 67.19999999999999 Q 74.88 55.67999999999999 78.72 65.28 L 84.48 76.80000000000001" fill="none" stroke="#8c3500" stroke-width="10.56" stroke-linecap="round" stroke-linejoin="round" opacity=".65" filter="url(#shadow)"/>
+  <path d="M 48 51.84 H 67.19999999999999 Q 74.88 51.84 78.72 61.44 L 84.48 72.96000000000001" fill="none" stroke="url(#gold)" stroke-width="9.600000000000001" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 74.88 72.96000000000001 L 86.4 134.39999999999998 Q 88.32000000000001 142.07999999999998 97.92 142.07999999999998 H 138.24 Q 147.84 142.07999999999998 151.68 132.48 L 163.2 94.08 H 84.48" fill="none" stroke="#75002f" stroke-width="14.399999999999999" stroke-linecap="round" stroke-linejoin="round" opacity=".65" filter="url(#shadow)"/>
+  <path d="M 74.88 69.12 L 86.4 130.56 Q 88.32000000000001 138.24 97.92 138.24 H 138.24 Q 147.84 138.24 151.68 128.64000000000001 L 163.2 90.24 H 84.48" fill="none" stroke="#fffaff" stroke-width="9.984" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 94.08 99.84 H 145.92000000000002 M 96 115.19999999999999 H 140.16" stroke="#fffaff" stroke-width="5.184" stroke-linecap="round" opacity=".92"/>
+  <circle cx="99.84" cy="155.52" r="10.56" fill="#9d174d" opacity=".7"/>
+  <circle cx="138.24" cy="155.52" r="10.56" fill="#9d174d" opacity=".7"/>
+  <circle cx="99.84" cy="151.68" r="9.600000000000001" fill="#fffaff" stroke="#ffd7e8" stroke-width="2.3040000000000003"/>
+  <circle cx="138.24" cy="151.68" r="9.600000000000001" fill="#fffaff" stroke="#ffd7e8" stroke-width="2.3040000000000003"/>
+  <path d="M 30.72 94.08 H 53.760000000000005 M 36.480000000000004 113.28 H 59.519999999999996" stroke="#ffd9ea" stroke-width="7.68" stroke-linecap="round"/>
+  <path d="M 161.28 30.72 L 166.07999999999998 42.24 L 178.56 47.04 L 166.07999999999998 51.84 L 161.28 64.32000000000001 L 156.48 51.84 L 144 47.04 L 156.48 42.24 Z" fill="url(#gold)" stroke="#fff0b0" stroke-width="1.7279999999999998"/>
 </svg>

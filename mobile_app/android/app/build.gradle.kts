@@ -13,6 +13,8 @@ chaquopy {
             install("Flask-SQLAlchemy==3.1.1")
             install("python-dotenv==1.0.1")
             install("requests==2.32.3")
+            // Required by security_hardening._validate_image for safe image uploads.
+            install("Pillow==11.0.0")
         }
     }
 }
@@ -43,6 +45,7 @@ val prepareKharidinoWebsiteAssets by tasks.registering(Sync::class) {
             "order_state_machine.py",
             "order_cancellation.py",
             "payment.py",
+            "payment_gateways.py",
             "button_flow_hardening.py",
             "refund_settlement_hardening.py",
             "return_refund_bridge.py",
@@ -84,26 +87,46 @@ android {
     val configuredBaseUrl = (project.findProperty("kharidinoBaseUrl") as String?)
         ?.trim()
         ?.trimEnd('/')
-    val baseUrl = (configuredBaseUrl ?: "http://10.0.2.2:5000") + "/"
+    // The Android app runs Flask inside the same process/device. Keep the
+    // native Retrofit client aligned with MainActivity's embedded loopback host.
+    val baseUrl = (configuredBaseUrl ?: "http://127.0.0.1:8765") + "/"
 
     defaultConfig {
         applicationId = "com.kharidino.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.1"
+        versionCode = 8
+        versionName = "1.1.1"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
         buildConfigField("String", "KHARIDINO_BASE_URL", "\"$baseUrl\"")
     }
 
-    buildTypes {
-        debug {
-            manifestPlaceholders["allowCleartextTraffic"] = "true"
+    // Release signing is enabled only when all four secrets are provided by CI.
+    // Local/debug builds remain usable without a private keystore.
+    val signingStoreFile = System.getenv("ANDROID_KEYSTORE_PATH")
+    val signingStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    val signingKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+    val signingKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    val releaseSigningReady = listOf(
+        signingStoreFile, signingStorePassword, signingKeyAlias, signingKeyPassword
+    ).all { !it.isNullOrBlank() }
+
+    if (releaseSigningReady) {
+        signingConfigs.create("release") {
+            storeFile = file(signingStoreFile!!)
+            storePassword = signingStorePassword
+            keyAlias = signingKeyAlias
+            keyPassword = signingKeyPassword
         }
-        release {
-            manifestPlaceholders["allowCleartextTraffic"] = "false"
+    }
+
+    buildTypes {
+        getByName("release") {
+            if (releaseSigningReady) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

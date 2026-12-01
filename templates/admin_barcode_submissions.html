@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}بررسی محصولات پیشنهادی | خریدینو{% endblock %}
+{% block content %}
+<main class="container" dir="rtl" style="max-width:1000px;padding:24px 14px 50px">
+  <h1 style="font-size:24px">بررسی محصولات پیشنهادی</h1>
+  <p style="color:#6b7280;line-height:1.9">محصولاتی که کاربران و فروشندگان با بارکد ثبت کرده‌اند، پیش از انتشار عمومی اینجا بررسی می‌شوند.</p>
+  <div id="barcodeAdminStatus" role="status" style="padding:12px;border-radius:12px;background:#f3f5f8;margin:14px 0">در حال دریافت درخواست‌ها...</div>
+  <div id="barcodeAdminList" style="display:grid;gap:12px"></div>
+</main>
+<script>
+(async()=>{
+ const status=document.getElementById("barcodeAdminStatus"),list=document.getElementById("barcodeAdminList");
+ const csrf=document.querySelector('meta[name="csrf-token"]')?.content||"";
+ const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  try{
+   const r=await fetch("/api/mobile/barcode/submissions",{headers:{Accept:"application/json"}});
+   const d=await r.json();if(!r.ok)throw new Error(d.error||"خطا در دریافت");
+   list.replaceChildren();
+   if(!d.items.length){status.textContent="درخواست تأییدنشده‌ای وجود ندارد.";return;}
+   status.textContent=d.items.length+" درخواست در انتظار بررسی است.";
+   d.items.forEach(item=>{
+    const card=document.createElement("article");card.style.cssText="display:grid;grid-template-columns:100px minmax(0,1fr);gap:14px;padding:15px;border:1px solid #e5e7eb;border-radius:16px;background:#fff";
+    const image=item.image_url?'<img src="'+esc(item.image_url.startsWith("http")?item.image_url:"/static/"+item.image_url)+'" alt="" style="width:100px;height:100px;object-fit:contain;border-radius:12px;background:#f8fafc">':'<div style="width:100px;height:100px;display:grid;place-items:center;background:#f3f4f6;border-radius:12px">بدون عکس</div>';
+    const attrs=item.attributes&&typeof item.attributes==="object"?Object.entries(item.attributes).map(([k,v])=>'<p style="margin:3px 0;color:#6b7280;font-size:12px">'+esc(k)+': '+esc(typeof v==="object"?JSON.stringify(v):v)+'</p>').join(""):"";
+    const source=item.external_url?'<p style="margin:4px 0;font-size:12px"><a href="'+esc(item.external_url)+'" target="_blank" rel="noopener">مشاهده منبع اطلاعات</a> · '+esc(item.image_attribution)+'</p>':"";
+    card.innerHTML=image+'<div><h3 style="margin:0 0 7px">'+esc(item.name)+'</h3><p style="margin:4px 0">بارکد: <b dir="ltr">'+esc(item.barcode)+'</b></p><p style="margin:4px 0">'+esc(item.brand)+'</p><p style="margin:4px 0;color:#6b7280">'+esc(item.description)+'</p>'+attrs+source+'<button type="button" class="btn btn-primary" data-approve="'+item.id+'">تأیید و افزودن به کاتالوگ</button></div>';
+    list.append(card);
+   });
+  }catch(e){status.textContent="دریافت درخواست‌ها انجام نشد: "+e.message;}
+ }
+ list.addEventListener("click",async e=>{
+  const button=e.target.closest("[data-approve]");if(!button)return;
+  button.disabled=true;button.textContent="در حال ثبت...";
+  try{
+   const r=await fetch("/api/mobile/barcode/submissions/"+button.dataset.approve+"/approve",{method:"POST",headers:{"X-CSRF-Token":csrf}});
+   const d=await r.json();if(!r.ok)throw new Error(d.error||"خطا");
+   await load();
+  }catch(err){button.disabled=false;button.textContent="تأیید و افزودن به کاتالوگ";status.textContent="تأیید انجام نشد: "+err.message;}
+ });
+ await load();
+})();
+</script>
+{% endblock %}

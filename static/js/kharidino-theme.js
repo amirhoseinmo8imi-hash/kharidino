@@ -1,27 +1,30 @@
-/* Kharidino theme controller — 2026 */
+/* Kharidino theme compatibility layer.
+   The global display-preferences controller owns theme changes when its panel exists. */
 (function(){
   'use strict';
-  var KEY='kharidino-theme';
   var root=document.body;
   if(!root)return;
-  function preferred(){return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
+  var KEY='kharidino-display-preferences';
+  function preferred(){return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
+  function savedTheme(){
+    try{
+      var value=JSON.parse(localStorage.getItem(KEY)||'{}');
+      return value&&['light','dark'].indexOf(value.theme)>=0?value.theme:preferred();
+    }catch(e){return preferred();}
+  }
   function apply(mode){
     var dark=mode==='dark';
     root.classList.toggle('kh-modern-dark',dark);
     root.setAttribute('data-theme',dark?'dark':'light');
     var b=document.querySelector('[data-theme-toggle]');
-    if(b){
-      b.setAttribute('aria-pressed',dark?'true':'false');
-      b.setAttribute('aria-label',dark?'فعال‌کردن حالت روشن':'فعال‌کردن حالت تاریک');
-      b.title=dark?'حالت روشن':'حالت تاریک';
-    }
+    if(b){b.setAttribute('aria-pressed',dark?'true':'false');b.setAttribute('aria-label',dark?'فعال‌کردن حالت روشن':'فعال‌کردن حالت تاریک');b.title=dark?'حالت روشن':'حالت تاریک';}
   }
-  var saved=localStorage.getItem(KEY);
-  apply(saved==='dark'||saved==='light'?saved:preferred());
+  apply(savedTheme());
+  /* Avoid a second click handler: display-preferences.js is the single source of truth. */
+  if(document.getElementById('kh-preferences-panel'))return;
   document.addEventListener('click',function(e){
     var b=e.target.closest&&e.target.closest('[data-theme-toggle]');
     if(!b)return;
-    var next=root.classList.contains('kh-modern-dark')?'light':'dark';
-    localStorage.setItem(KEY,next); apply(next);
+    apply(root.classList.contains('kh-modern-dark')?'light':'dark');
   });
 })();

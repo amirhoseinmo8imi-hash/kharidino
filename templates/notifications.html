@@ -1,18 +1,36 @@
 {% extends "base.html" %}
-{% block title %}اعلان‌ها | {{ site_name }}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-pages-v3.css', v='2026-09-06-1') }}">{% endblock %}
+{% block title %}مرکز اعلان‌ها | {{ site_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-notifications.css', v='2026-12-01-2') }}">{% endblock %}
 {% block content %}
-<section class="kp-page">
-  <div class="kp-hero"><span class="kp-eyebrow"><i class="fa-solid fa-bell"></i> حساب کاربری</span><h1>اعلان‌ها</h1><p>آخرین پیام‌ها و اطلاع‌رسانی‌های مرتبط با حساب و سفارش‌هایت را اینجا ببین.</p></div>
-  <section class="kp-section">
-    {% for item in notifications %}
-    <article class="kp-card" style="margin-bottom:12px;{% if not item.is_read %}border-color:#f3a0ac;{% endif %}">
-      <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
-        <div style="flex:1;min-width:220px"><div class="kp-eyebrow">{% if item.is_read %}<i class="fa-regular fa-bell"></i> خوانده‌شده{% else %}<i class="fa-solid fa-bell"></i> جدید{% endif %}</div><h2 style="margin:8px 0">{{ item.title }}</h2><p>{{ item.body }}</p><small>{{ item.created_at.strftime('%Y/%m/%d %H:%M') }}</small></div>
-        {% if not item.is_read %}<form method="post" action="{{ url_for('notification_read', notification_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="kp-submit" type="submit"><i class="fa-solid fa-check"></i> خواندم</button></form>{% endif %}
-      </div>
-    </article>
-    {% else %}<div class="kp-empty"><i class="fa-regular fa-bell-slash"></i><h3>اعلانی وجود ندارد</h3><p>وقتی پیام جدیدی برای حسابت داشته باشیم، اینجا نمایش داده می‌شود.</p><a class="btn btn-primary" href="{{ url_for('home') }}">ادامه خرید</a></div>{% endfor %}
-  </section>
+<section class="kh-notifications-page container">
+  <header class="kh-notifications-head">
+    <div><span class="kh-notifications-eyebrow">KHARIDINO · NOTIFICATION CENTRE</span><h1>مرکز اعلان‌ها</h1><p>سفارش‌ها، پیام‌ها و خبرهای مهم خریدینو را یکجا دنبال کن.</p></div>
+    <div class="kh-notifications-actions"><span class="kh-notifications-count"><b data-notification-page-count>{{ notification_unread_count }}</b> خوانده‌نشده</span><button type="button" data-notification-read-all>خواندن همه</button></div>
+  </header>
+  <div class="kh-notifications-layout">
+    <main class="kh-notification-list" aria-live="polite">
+      {% for item in notifications %}
+      <article class="kh-notification-item{% if not item.read_at %} is-unread{% endif %}" data-notification-id="{{ item.id }}">
+        <span class="kh-notification-icon kh-notification-icon--{{ item.category }}"><i class="fa-solid {% if item.category == 'orders' %}fa-box{% elif item.category == 'chats' %}fa-comments{% elif item.category == 'offers' %}fa-tags{% elif item.category == 'price' %}fa-arrow-trend-down{% elif item.category == 'security' %}fa-shield-halved{% else %}fa-bell{% endif %}"></i></span>
+        <div class="kh-notification-copy"><div class="kh-notification-title-row"><h2>{{ item.title }}</h2><time>{{ item.created_at.strftime('%Y/%m/%d %H:%M') if item.created_at else '' }}</time></div><p>{{ item.body }}</p>{% if item.target_url %}<a href="{{ item.target_url }}">مشاهده جزئیات</a>{% endif %}</div>
+        {% if not item.read_at %}<button type="button" class="kh-notification-mark" data-notification-read="{{ item.id }}" aria-label="علامت‌گذاری به‌عنوان خوانده‌شده"><i class="fa-solid fa-check"></i></button>{% endif %}
+      </article>
+      {% else %}
+      <div class="kh-notification-empty"><i class="fa-regular fa-bell-slash"></i><h2>هنوز اعلانی نداری</h2><p>وقتی سفارشی ثبت کنی یا پیامی دریافت کنی، اینجا به تو خبر می‌دهیم.</p></div>
+      {% endfor %}
+    </main>
+    <aside class="kh-notification-settings">
+      <h2><i class="fa-solid fa-sliders"></i> تنظیمات اعلان‌ها</h2>
+      <p>دسته‌هایی را که می‌خواهی در مرکز اعلان‌ها دریافت کنی انتخاب کن.</p>
+      <label class="kh-notification-toggle"><span>سفارش‌ها</span><input type="checkbox" data-notification-pref="orders" {% if notification_preference.orders_enabled %}checked{% endif %}></label>
+      <label class="kh-notification-toggle"><span>پیام‌ها و گفت‌وگوها</span><input type="checkbox" data-notification-pref="chats" {% if notification_preference.chats_enabled %}checked{% endif %}></label>
+      <label class="kh-notification-toggle"><span>تخفیف‌ها و پیشنهادها</span><input type="checkbox" data-notification-pref="offers" {% if notification_preference.offers_enabled %}checked{% endif %}></label>
+      <label class="kh-notification-toggle"><span>تغییر قیمت کالاها</span><input type="checkbox" data-notification-pref="price" {% if notification_preference.price_enabled %}checked{% endif %}></label>
+      <label class="kh-notification-toggle"><span>امنیت حساب</span><input type="checkbox" data-notification-pref="security" {% if notification_preference.security_enabled %}checked{% endif %}></label>
+      <label class="kh-notification-toggle"><span>اطلاعیه‌های خریدینو</span><input type="checkbox" data-notification-pref="system" {% if notification_preference.system_enabled %}checked{% endif %}></label>
+      <div class="kh-notification-quiet"><strong>ساعات سکوت برای Push آینده</strong><label class="kh-notification-toggle"><span>فعال‌سازی ساعات سکوت</span><input type="checkbox" data-notification-pref="quiet_enabled" {% if notification_preference.quiet_enabled %}checked{% endif %}></label><div class="kh-notification-time"><label>از <input type="time" data-notification-pref="quiet_start" value="{{ notification_preference.quiet_start }}"></label><label>تا <input type="time" data-notification-pref="quiet_end" value="{{ notification_preference.quiet_end }}"></label></div><small>این زمان‌بندی ذخیره می‌شود؛ اعمال آن روی اعلان‌های Push پس از راه‌اندازی سرویس Push فعال خواهد شد.</small></div>
+      <button type="button" class="kh-notification-save" data-notification-save>ذخیره تنظیمات</button><span class="kh-notification-save-status" data-notification-save-status role="status"></span>
+    </aside>
+  </div>
 </section>
 {% endblock %}

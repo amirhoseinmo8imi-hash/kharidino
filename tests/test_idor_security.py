@@ -57,6 +57,11 @@ def test_mobile_catalog_is_read_only_and_public_catalog_is_active_only():
     source = _read("mobile_app/api/mobile_api.py")
     assert "@bp.get(\"/products/<int:product_id>\")" in source
     assert "Product.query.filter_by(id=product_id, active=True).first_or_404()" in source
-    assert "@bp.post" not in source
-    assert "@bp.put" not in source
-    assert "@bp.delete" not in source
+    # The catalog remains read-only except the explicitly moderated barcode
+    # contribution workflow; it cannot mutate product/order records directly.
+    assert '@bp.post("/barcode/submit")' in source
+    assert '@bp.post("/barcode/submissions/<int:submission_id>/approve")' in source
+    assert 'user.role != "admin"' in source
+    assert 'status="pending"' in source
+    assert '@bp.put' not in source
+    assert '@bp.delete' not in source

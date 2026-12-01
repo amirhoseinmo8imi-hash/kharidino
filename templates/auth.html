@@ -1,59 +1,37 @@
 {% extends "base.html" %}
 {% block title %}{{ 'ورود' if mode == 'login' else 'ثبت‌نام' }} | {{ site_name }}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-marketplace-v2.css', v='3') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-merchant.css', v='2026-09-07-1') }}">{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-marketplace-v2.css', v='3') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-merchant.css', v='2026-09-07-1') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-auth-modern.css', v='2026-11-30-1') }}">
+{% endblock %}
 {% block content %}
-<section class="kh-auth-screen">
-  <div class="kh-auth-card">
-    <div class="kh-auth-top">
-      <a class="kh-auth-back" href="{{ url_for('home') }}" aria-label="بازگشت"><i class="fa-solid fa-arrow-right"></i></a>
-      <a class="kh-auth-logo" href="{{ url_for('home') }}">
-        <span class="kh-auth-logo-mark"><i class="fa-solid fa-cart-shopping"></i></span>
-        <span>{{ site_name }}</span>
-      </a>
+<section class="kh-auth-modern">
+  <div class="kh-auth-modern-art">
+    <a class="kh-auth-modern-brand" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='icons/icon-192.svg') }}" alt=""><span>{{ site_name }}</span></a>
+    <div class="kh-auth-modern-copy"><span>SMART SHOPPING EXPERIENCE</span><h1>خرید هوشمند،<br><strong>شروعی ساده.</strong></h1><p>با یک حساب، خریدها، علاقه‌مندی‌ها و سفارش‌هایت را در خریدینو یکجا مدیریت کن.</p>
+      <div class="kh-auth-modern-benefits"><span><i class="fa-solid fa-shield-halved"></i> ورود امن</span><span><i class="fa-solid fa-heart"></i> علاقه‌مندی‌ها</span><span><i class="fa-solid fa-box"></i> پیگیری سفارش</span></div>
     </div>
-
-    <div class="kh-auth-heading">
-      <h1>{{ 'ورود یا ثبت‌نام' if mode == 'login' else 'ساخت حساب کاربری' }}</h1>
-      <p>{{ 'برای ادامه خرید، شماره حساب خود را وارد کنید.' if mode == 'login' else 'حساب خود را بساز و خرید و سفارش‌هایت را یکجا مدیریت کن.' }}</p>
+    <div class="kh-auth-modern-orbit" aria-hidden="true"><span></span><span></span><span></span><b><i class="fa-solid fa-bag-shopping"></i></b></div>
+  </div>
+  <div class="kh-auth-modern-side">
+    <div class="kh-auth-card kh-auth-card-modern">
+      <a class="kh-auth-back" href="{{ url_for('home') }}" aria-label="بازگشت به صفحه اصلی"><i class="fa-solid fa-arrow-right"></i></a>
+      <div class="kh-auth-heading"><span class="kh-auth-modern-eyebrow">{{ 'WELCOME BACK' if mode == 'login' else 'JOIN KHARIDINO' }}</span><h2>{{ 'خوش برگشتی!' if mode == 'login' else 'به خریدینو خوش آمدی' }}</h2><p>{{ 'برای ادامه، وارد حساب کاربری‌ات شو.' if mode == 'login' else 'حساب خودت را بساز و تجربه خرید هوشمند را شروع کن.' }}</p></div>
+      <form method="post" novalidate class="kh-auth-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if mode == 'register' %}<label class="kh-auth-field"><span>نام و نام خانوادگی</span><div><i class="fa-regular fa-user"></i><input name="name" placeholder="مثلاً امیر محمدی" autocomplete="name" maxlength="120" required></div></label>{% endif %}
+        <label class="kh-auth-field"><span>ایمیل</span><div><i class="fa-regular fa-envelope"></i><input type="email" name="email" placeholder="example@email.com" autocomplete="email" maxlength="254" required></div></label>
+        <label class="kh-auth-field"><span>رمز عبور</span><div><i class="fa-solid fa-lock"></i><input id="kh-auth-password" type="password" name="password" placeholder="حداقل ۸ کاراکتر" autocomplete="{{ 'current-password' if mode == 'login' else 'new-password' }}" minlength="8" required><button class="kh-auth-password-toggle" type="button" data-password-toggle aria-label="نمایش رمز عبور"><i class="fa-regular fa-eye"></i></button></div></label>
+        <button class="kh-auth-submit" type="submit"><span>{{ 'ورود به خریدینو' if mode == 'login' else 'ساخت حساب خریدینو' }}</span><i class="fa-solid fa-arrow-left"></i></button>
+      </form>
+      <div class="kh-auth-switch">{% if mode == 'login' %}<span>حساب کاربری نداری؟</span><a href="{{ url_for('register') }}">ثبت‌نام کن</a>{% else %}<span>قبلاً حساب ساخته‌ای؟</span><a href="{{ url_for('login') }}">وارد شو</a>{% endif %}</div>
+      <div class="kh-auth-seller"><div><i class="fa-solid fa-store"></i><span><strong>فروشنده هستی؟</strong><small>فروشگاهت را در خریدینو ثبت کن.</small></span></div><a href="{{ url_for('seller_register') }}">ثبت فروشگاه</a></div>
+      <p class="kh-auth-terms">با ورود یا ثبت‌نام، <a href="/terms">شرایط استفاده</a> و حریم خصوصی خریدینو را می‌پذیری.</p>
     </div>
-
-    <form method="post" novalidate class="kh-auth-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      {% if mode == 'register' %}
-      <label class="kh-auth-field">
-        <span>نام و نام خانوادگی</span>
-        <div><i class="fa-regular fa-user"></i><input name="name" placeholder="مثلاً امیر محمدی" autocomplete="name" maxlength="120" required></div>
-      </label>
-      {% endif %}
-      <label class="kh-auth-field">
-        <span>ایمیل</span>
-        <div><i class="fa-regular fa-envelope"></i><input type="email" name="email" placeholder="example@email.com" autocomplete="email" maxlength="254" required></div>
-      </label>
-      <label class="kh-auth-field">
-        <span>رمز عبور</span>
-        <div><i class="fa-solid fa-lock"></i><input type="password" name="password" placeholder="حداقل ۸ کاراکتر" autocomplete="{{ 'current-password' if mode == 'login' else 'new-password' }}" minlength="8" required></div>
-      </label>
-
-      <button class="kh-auth-submit" type="submit">
-        <span>{{ 'ورود به خریدینو' if mode == 'login' else 'ساخت حساب خریدینو' }}</span>
-        <i class="fa-solid fa-arrow-left"></i>
-      </button>
-    </form>
-
-    <div class="kh-auth-switch">
-      {% if mode == 'login' %}
-        <span>حساب کاربری نداری؟</span><a href="{{ url_for('register') }}">ثبت‌نام کن</a>
-      {% else %}
-        <span>قبلاً حساب ساخته‌ای؟</span><a href="{{ url_for('login') }}">وارد شو</a>
-      {% endif %}
-    </div>
-
-    <div class="kh-auth-seller">
-      <div><i class="fa-solid fa-store"></i><span><strong>فروشنده هستی؟</strong><small>فروشگاهت را در خریدینو ثبت کن.</small></span></div>
-      <a href="{{ url_for('seller_register') }}">ثبت فروشگاه</a>
-    </div>
-
-    <p class="kh-auth-terms">با ورود یا ثبت‌نام، <a href="/terms">شرایط استفاده</a> و حریم خصوصی خریدینو را می‌پذیری.</p>
   </div>
 </section>
+<script>
+document.addEventListener('click',function(event){var button=event.target.closest('[data-password-toggle]');if(!button)return;var field=document.getElementById('kh-auth-password');if(!field)return;var visible=field.type==='password';field.type=visible?'text':'password';button.setAttribute('aria-label',visible?'پنهان‌کردن رمز عبور':'نمایش رمز عبور');button.innerHTML=visible?'<i class="fa-regular fa-eye-slash"></i>':'<i class="fa-regular fa-eye"></i>';});
+</script>
 {% endblock %}

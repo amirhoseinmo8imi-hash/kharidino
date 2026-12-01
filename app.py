@@ -241,6 +241,7 @@ class ProductBarcode(db.Model):
     image_url = db.Column(db.String(900), nullable=False, default="")
     external_url = db.Column(db.String(900), nullable=False, default="")
     image_attribution = db.Column(db.String(200), nullable=False, default="")
+    category_name = db.Column(db.String(300), nullable=False, default="")
     attributes_json = db.Column(db.Text, nullable=False, default="{}")
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     product = db.relationship("Product", backref=db.backref("barcode_records", lazy=True))

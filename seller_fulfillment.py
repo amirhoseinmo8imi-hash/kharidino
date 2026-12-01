@@ -3,7 +3,7 @@ from datetime import datetime
 
 from flask import abort, jsonify, request
 
-from app import app, db, Order
+from app import app, db, Order, utcnow
 from merchant_marketplace import seller_required, _seller_account
 from merchant_marketplace_v2 import SellerOrder, SellerLedger, sync_master_order_status
 from marketplace_ultimate import Shipment
@@ -97,7 +97,7 @@ def seller_update_shipment(shipment_id):
     if status not in FLOW or status == shipment.status or status not in FLOW.get(shipment.status, set()):
         abort(409, description="تغییر وضعیت مرسوله در این مرحله مجاز نیست.")
     shipment.status = status
-    now = datetime.utcnow()
+    now = utcnow()
     if status == "shipped":
         shipment.shipped_at = shipment.shipped_at or now
     if status == "delivered":

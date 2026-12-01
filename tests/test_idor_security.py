@@ -63,5 +63,11 @@ def test_mobile_catalog_is_read_only_and_public_catalog_is_active_only():
     assert '@bp.post("/barcode/submissions/<int:submission_id>/approve")' in source
     assert 'user.role != "admin"' in source
     assert 'status="pending"' in source
-    assert '@bp.put' not in source
-    assert '@bp.delete' not in source
+    # Cart writes are permitted only against the current browser/app session;
+    # they must not create or mutate global catalog products or orders.
+    assert '@bp.put("/cart/items/<int:product_id>")' in source
+    assert '@bp.delete("/cart/items/<int:product_id>")' in source
+    assert 'raw = session.get("cart", {})' in source
+    assert 'raw[str(product_id)] = quantity' in source
+    assert 'db.session.add(Order' not in source
+    assert 'db.session.delete(product)' not in source

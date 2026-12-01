@@ -1,5 +1,10 @@
+import io
 import re
+import uuid
+from pathlib import Path
+
 import requests
+from PIL import Image
 from flask import Blueprint, jsonify, request, session, render_template
 
 
@@ -144,6 +149,26 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
             return jsonify({"error": "barcode_and_name_required", "message": "بارکد معتبر و نام کالا الزامی است."}), 400
         if image_url_value and not image_url_value.startswith("https://"):
             return jsonify({"error": "invalid_image_url", "message": "آدرس تصویر باید امن و با https باشد."}), 400
+        image_file = request.files.get("image")
+        if image_file and image_file.filename:
+            raw_image = image_file.read(5 * 1024 * 1024 + 1)
+            if len(raw_image) > 5 * 1024 * 1024:
+                return jsonify({"error": "image_too_large", "message": "حجم تصویر حداکثر ۵ مگابایت است."}), 413
+            try:
+                image = Image.open(io.BytesIO(raw_image))
+                image_format = image.format
+                if image_format not in {"JPEG", "PNG", "WEBP"}:
+                    raise ValueError("unsupported image format")
+                image.verify()
+            except Exception:
+                return jsonify({"error": "invalid_image", "message": "فقط تصویر معتبر JPG، PNG یا WEBP پذیرفته می‌شود."}), 400
+            extension = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}[image_format]
+            relative_dir = Path("uploads") / "products" / "barcodes"
+            destination_dir = Path(app.static_folder) / relative_dir
+            destination_dir.mkdir(parents=True, exist_ok=True)
+            filename = uuid.uuid4().hex + extension
+            (destination_dir / filename).write_bytes(raw_image)
+            image_url_value = str(relative_dir / filename).replace(chr(92), "/")
         existing = ProductBarcode.query.filter_by(code=normalized).first()
         if existing:
             if existing.status == "approved" and existing.product:

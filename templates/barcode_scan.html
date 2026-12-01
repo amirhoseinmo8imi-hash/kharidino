@@ -33,7 +33,7 @@
       <label>نام محصول</label><input name="name" id="khSubmitName" maxlength="200" required>
       <label>برند</label><input name="brand" id="khSubmitBrand" maxlength="160">
       <label>توضیحات یا وزن/حجم</label><textarea name="description" id="khSubmitDescription" rows="3" maxlength="1200"></textarea>
-      <label>آدرس تصویر (اختیاری، HTTPS)</label><input name="image_url" id="khSubmitImage" type="url" maxlength="900" placeholder="https://...">
+      <label>عکس محصول (JPG، PNG یا WEBP تا ۵ مگابایت)</label><input name="image" id="khSubmitImageFile" type="file" accept="image/jpeg,image/png,image/webp">
       <button class="kh-barcode-btn" type="submit">ارسال برای بررسی</button>
     </form>
   </section>
@@ -62,7 +62,7 @@
      const data=await res.json();
      if(data.found){showProduct(data.product?{...data.product,...data}:data);say("محصول پیدا شد.");return;}
      if(data.pending){say(data.message||"این محصول در انتظار بررسی است.");return;}
-     el("khSubmitBarcode").value=clean;el("khSubmitName").value=data.name||"";el("khSubmitBrand").value=data.brand||"";el("khSubmitDescription").value=data.description||"";el("khSubmitImage").value=data.image||"";
+     el("khSubmitBarcode").value=clean;el("khSubmitName").value=data.name||"";el("khSubmitBrand").value=data.brand||"";el("khSubmitDescription").value=data.description||"";
      submit.classList.add("show");say("محصول در بانک‌های متصل پیدا نشد. اگر فروشنده یا صاحب کالا هستی، اطلاعاتش را برای بررسی ثبت کن.");
    }catch(e){say("اتصال برقرار نشد. اینترنت را بررسی کن و دوباره تلاش کن.");}
  };
@@ -84,8 +84,8 @@
    }catch(e){stopCamera();say("دسترسی دوربین داده نشد یا دوربین قابل استفاده نیست. می‌توانی کد را دستی وارد کنی.");}
  });
  submit.addEventListener("submit",async e=>{
-   e.preventDefault();const payload=Object.fromEntries(new FormData(submit).entries());
-   try{const res=await fetch("/api/mobile/barcode/submit",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":document.querySelector('meta[name="csrf-token"]')?.content||""},body:JSON.stringify(payload)});const data=await res.json();if(res.status===401){say("برای ثبت محصول ابتدا وارد حساب کاربری شو.");return;}if(res.ok){submit.classList.remove("show");say(data.message||"درخواست ثبت ارسال شد.");}else say(data.message||"ثبت درخواست انجام نشد.");}catch(e){say("ارسال درخواست ممکن نشد. دوباره تلاش کن.");}
+   e.preventDefault();const payload=new FormData(submit);
+   try{const res=await fetch("/api/mobile/barcode/submit",{method:"POST",headers:{"X-CSRF-Token":document.querySelector('meta[name="csrf-token"]')?.content||""},body:payload});const data=await res.json();if(res.status===401){say("برای ثبت محصول ابتدا وارد حساب کاربری شو.");return;}if(res.ok){submit.classList.remove("show");say(data.message||"درخواست ثبت ارسال شد.");}else say(data.message||"ثبت درخواست انجام نشد.");}catch(e){say("ارسال درخواست ممکن نشد. دوباره تلاش کن.");}
  });
  window.addEventListener("pagehide",stopCamera);
 })();

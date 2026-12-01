@@ -153,6 +153,35 @@ def test_barcode_submission_requires_login_and_is_moderated():
 
 
 
+def test_barcode_submission_rejects_corrupt_image_with_valid_jpeg_signature():
+    from io import BytesIO
+
+    app = make_app()
+    client = app.test_client()
+    with app.app_context():
+        user = User(name="Seller", email="image-seller@example.test", password="hashed", role="user")
+        db.session.add(user)
+        db.session.commit()
+        user_id = user.id
+    with client.session_transaction() as browser_session:
+        browser_session["user_id"] = user_id
+        browser_session["csrf_token"] = "image-csrf-token"
+        browser_session["_kharidino_csrf_token"] = "image-csrf-token"
+
+    response = client.post(
+        "/api/mobile/barcode/submit",
+        data={
+            "barcode": "4006381333931",
+            "name": "Corrupt image sample",
+            "image": (BytesIO(b"\\xff\\xd8\\xffnot-a-real-jpeg"), "sample.jpg"),
+        },
+        headers={"X-CSRF-Token": "image-csrf-token"},
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "invalid_image"
+
+
 def test_external_barcode_match_is_cached_and_can_be_enriched_by_seller(monkeypatch):
     from types import SimpleNamespace
     import mobile_app.api.mobile_api as mobile_api

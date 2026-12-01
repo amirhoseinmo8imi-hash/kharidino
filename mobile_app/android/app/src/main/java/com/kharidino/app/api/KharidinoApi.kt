@@ -66,6 +66,9 @@ data class CompareResponse(
 )
 
 interface KharidinoApi {
+    @GET("api/mobile/barcode/{code}")
+    suspend fun barcodeLookup(@Path("code") code: String): Map<String, Any?>
+
     @GET("api/mobile/health")
     suspend fun health(): Map<String, Any>
 

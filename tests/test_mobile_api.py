@@ -173,7 +173,7 @@ def test_barcode_submission_rejects_corrupt_image_with_valid_jpeg_signature():
         data={
             "barcode": "4006381333931",
             "name": "Corrupt image sample",
-            "image": (BytesIO(b"\\xff\\xd8\\xffnot-a-real-jpeg"), "sample.jpg"),
+            "image": (BytesIO(bytes([255, 216, 255]) + b"not-a-real-jpeg"), "sample.jpg"),
         },
         headers={"X-CSRF-Token": "image-csrf-token"},
         content_type="multipart/form-data",

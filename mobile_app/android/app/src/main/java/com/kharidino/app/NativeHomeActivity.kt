@@ -76,6 +76,8 @@ private fun KharidinoApp() {
     var error by remember { mutableStateOf<String?>(null) }
     var cartCount by remember { mutableIntStateOf(0) }
     var barcodeMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val barcodeScanner = remember(context) { GmsBarcodeScanning.getClient(context) }
 
     fun startBarcodeScan() {
@@ -99,8 +101,6 @@ private fun KharidinoApp() {
             .addOnCanceledListener { }
             .addOnFailureListener { barcodeMessage = "اسکن بارکد انجام نشد. سرویس اسکن گوگل را بررسی کن." }
     }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
 
     fun loadCatalog(search: String = query, category: Int? = selectedCategory) {
         scope.launch {

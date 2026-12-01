@@ -89,7 +89,7 @@
           <div class="km-account-dropdown-head"><i class="fa-regular fa-circle-user"></i><div><strong>{{ current_user.name }}</strong><small>حساب کاربری خریدینو</small></div></div>
           <a href="{{ url_for('profile') }}"><i class="fa-regular fa-user"></i> پروفایل و تنظیمات</a>
           <a href="{{ url_for('my_orders') }}"><i class="fa-solid fa-box"></i> سفارش‌های من</a>
-          {% if current_user.role == 'admin' %}<a href="{{ url_for('admin') }}"><i class="fa-solid fa-gauge-high"></i> مدیریت سایت</a>{% endif %}{% if current_user.role == 'admin' %}<a href="{{ url_for('admin_cinema') }}"><i class="fa-solid fa-clapperboard"></i> مدیریت سینما</a>{% endif %}
+          {% if current_user.role == 'admin' %}<a href="{{ url_for('admin') }}"><i class="fa-solid fa-gauge-high"></i> مدیریت سایت</a>{% endif %}{% if current_user.role == 'admin' %}<a href="{{ url_for('admin_barcode_submissions_page') }}"><i class="fa-solid fa-barcode"></i> بررسی محصولات بارکدی</a>{% endif %}{% if current_user.role == 'admin' %}<a href="{{ url_for('admin_cinema') }}"><i class="fa-solid fa-clapperboard"></i> مدیریت سینما</a>{% endif %}
           <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ _csrf_value }}"><button type="submit"><i class="fa-solid fa-arrow-right-from-bracket"></i> خروج از حساب</button></form>
         </div>
       </div>

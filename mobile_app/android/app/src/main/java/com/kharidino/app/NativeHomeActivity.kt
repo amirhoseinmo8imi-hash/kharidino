@@ -147,7 +147,7 @@ private fun KharidinoApp() {
 
     selectedProduct?.let { product ->
         ProductDialog(product = product, onDismiss = { selectedProduct = null }, onAdd = {
-            cartCount += 1
+            openPortal(context, "product/${product.id}")
             selectedProduct = null
         })
     }
@@ -394,7 +394,7 @@ private fun ProductDialog(product: Product, onDismiss: () -> Unit, onAdd: () -> 
                 Text(if (product.price > 0) "%,d تومان".format(product.price) else "برای مشاهده قیمت، جزئیات محصول را بررسی کن", color = Brand, fontWeight = FontWeight.Bold)
             }
         },
-        confirmButton = { Button(onClick = onAdd) { Text("افزودن به سبد") } },
+        confirmButton = { Button(onClick = onAdd) { Text("مشاهده و خرید") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("بستن") } })
 }
 

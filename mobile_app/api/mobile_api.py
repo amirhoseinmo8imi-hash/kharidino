@@ -78,7 +78,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
         # Open Facts databases are community-maintained; coverage is strongest
         # for food/beauty/pet products and is not guaranteed for every retail item.
         providers = (
-            ("open_food_facts", "https://world.openfoodfacts.org/api/v2/product/{code}.json"),
+            ("open_food_facts", "https://world.openfoodfacts.org/api/v3/product/{code}"),
             ("open_products_facts", "https://world.openproductsfacts.org/api/v2/product/{code}.json"),
             ("open_beauty_facts", "https://world.openbeautyfacts.org/api/v2/product/{code}.json"),
             ("open_pet_food_facts", "https://world.openpetfoodfacts.org/api/v2/product/{code}.json"),
@@ -91,7 +91,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                     continue
                 payload = response.json()
                 item = payload.get("product") if isinstance(payload, dict) else None
-                if not isinstance(item, dict) or payload.get("status") != 1:
+                if not isinstance(item, dict) or payload.get("status") not in {1, "success", "success_with_warnings"}:
                     continue
                 name = (item.get("product_name_fa") or item.get("product_name") or item.get("product_name_en") or "").strip()
                 image = (item.get("image_front_url") or item.get("image_url") or "").strip()

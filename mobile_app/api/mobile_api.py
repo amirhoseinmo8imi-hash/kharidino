@@ -124,6 +124,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
             if local and local.status == "approved" and local.product and local.product.active:
                 return jsonify({
                     "found": True, "source": "kharidino", "barcode": normalized,
+                    "brand": local.brand, "description": local.description,
                     "product": product_json(local.product, include_offers=True),
                 })
             if local and local.status == "pending":

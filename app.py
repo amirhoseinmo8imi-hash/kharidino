@@ -226,6 +226,24 @@ class Product(db.Model):
     )
 
 
+class ProductBarcode(db.Model):
+    """Barcode identity and moderated seller-submitted product metadata."""
+    __tablename__ = "product_barcode"
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(32), nullable=False, unique=True, index=True)
+    product_id = db.Column(db.Integer, db.ForeignKey("product.id"), nullable=True, index=True)
+    status = db.Column(db.String(20), nullable=False, default="pending", index=True)
+    source = db.Column(db.String(40), nullable=False, default="seller")
+    submitted_by = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True, index=True)
+    product_name = db.Column(db.String(200), nullable=False, default="")
+    brand = db.Column(db.String(160), nullable=False, default="")
+    description = db.Column(db.Text, nullable=False, default="")
+    image_url = db.Column(db.String(900), nullable=False, default="")
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    product = db.relationship("Product", backref=db.backref("barcode_records", lazy=True))
+    submitter = db.relationship("User", foreign_keys=[submitted_by])
+
+
 class Store(db.Model):
     id = db.Column(
         db.Integer,

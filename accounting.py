@@ -15,7 +15,7 @@ from flask import Response, abort, flash, redirect, render_template, request, se
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app import app, db, Store, admin_required
+from app import app, db, Store, admin_required, utcnow
 from merchant_marketplace import seller_required, _seller_account
 from merchant_marketplace_v2 import SellerLedger
 
@@ -79,7 +79,7 @@ def ensure_settlement_allocation_guard() -> None:
 
 def _date_range():
     end_raw = request.args.get("to", "").strip(); start_raw = request.args.get("from", "").strip()
-    today = datetime.utcnow().date(); end = today; start = today - timedelta(days=29)
+    today = utcnow().date(); end = today; start = today - timedelta(days=29)
     for raw, attr in ((start_raw, "start"), (end_raw, "end")):
         if not raw: continue
         try: parsed = datetime.strptime(raw, "%Y-%m-%d").date()
@@ -174,13 +174,13 @@ def admin_pay_settlement(settlement_id):
     allocations = SellerSettlementAllocation.query.filter_by(settlement_id=settlement.id).all(); allocated_total = sum(_money(x.amount) for x in allocations)
     if allocated_total != _money(settlement.amount): abort(409, description="رزرو مالی این تسویه ناقص یا نامعتبر است.")
     for allocation in allocations:
-        ledger = SellerLedger.query.get(allocation.ledger_id)
+        ledger = db.session.get(SellerLedger, allocation.ledger_id)
         if not ledger or ledger.store_id != settlement.store_id or ledger.status in {"cancelled", "paid"}: abort(409, description="یکی از اقلام مالی این تسویه دیگر قابل پرداخت نیست.")
         if _ledger_allocated(ledger.id) < allocation.amount: abort(409, description="رزرو مالی این تسویه معتبر نیست.")
-    settlement.status = "paid"; settlement.processed_by = session.get("user_id"); settlement.processed_at = datetime.utcnow()
+    settlement.status = "paid"; settlement.processed_by = session.get("user_id"); settlement.processed_at = utcnow()
     for allocation in allocations:
         ledger = SellerLedger.query.get(allocation.ledger_id)
-        if ledger and _ledger_allocated(ledger.id) >= _money(ledger.net): ledger.status = "paid"; ledger.paid_at = datetime.utcnow()
+        if ledger and _ledger_allocated(ledger.id) >= _money(ledger.net): ledger.status = "paid"; ledger.paid_at = utcnow()
     db.session.commit(); flash("تسویه فروشنده با موفقیت پرداخت شد و مبلغ از مانده قابل تسویه خارج شد. 💳", "success"); return redirect(url_for("admin_accounting"))
 
 @app.get("/admin/accounting/export.csv")

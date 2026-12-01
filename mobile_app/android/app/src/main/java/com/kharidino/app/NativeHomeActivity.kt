@@ -225,9 +225,18 @@ private fun HomeScreen(
 
 @Composable
 private fun ProductGrid(products: List<Product>, onProduct: (Product) -> Unit) {
-    LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.fillMaxWidth().heightIn(max = 1800.dp),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), userScrollEnabled = false) {
-        items(products) { product -> ProductCard(product, onClick = { onProduct(product) }) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+        products.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                pair.forEach { product ->
+                    Box(Modifier.weight(1f)) {
+                        ProductCard(product, onClick = { onProduct(product) })
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+        }
     }
 }
 

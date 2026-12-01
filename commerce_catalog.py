@@ -7,6 +7,13 @@ from flask import flash, redirect, render_template, request, url_for
 from sqlalchemy import Table, Column, Integer, ForeignKey, func, exists, and_
 from app import app, db, Product, Category, Store, Offer, GamingSubmission, admin_required, validate_external_url
 
+
+def utcnow():
+    """Return naive UTC for legacy database DateTime columns."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+
 product_brand = Table(
     "kharidino_product_brand",
     db.metadata,
@@ -70,11 +77,6 @@ class SiteBanner(db.Model):
     starts_at = db.Column(db.DateTime)
     ends_at = db.Column(db.DateTime)
     active = db.Column(db.Boolean, nullable=False, default=True)
-
-
-def utcnow():
-    """Return naive UTC for legacy database DateTime columns."""
-    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def _slug(value):

@@ -13,10 +13,11 @@
 
 1. Approved Kharidino barcode mapping.
 2. Cached external product match.
-3. Open Facts product databases (food, general products, beauty, pet food).
-4. If no result is found, the user can suggest the product for moderation.
+3. For ISBN-13 books, query Google Books first and Open Library as a fallback (both public endpoints; no Google Cloud project or API key is required for these requests).
+4. Query Open Facts product databases (food, general products, beauty, pet food).
+5. If no result is found, the user can suggest the product for moderation.
 
-The Open Food Facts integration uses its current v3 product endpoint. The app identifies itself with a descriptive User-Agent. Community database coverage is incomplete; absence from these databases does not mean a barcode is invalid.
+The Open Food Facts integration uses its current v3 product endpoint and returns available structured attributes such as ingredients, allergens, origins, packaging, labels and nutrition facts. Book lookup can return authors, publisher, publication date, page count, language and cover image from Google Books or Open Library. The app identifies itself with descriptive User-Agent headers. Community database coverage is incomplete; absence from these databases does not mean a barcode is invalid.
 
 ## Supported barcode formats
 
@@ -33,3 +34,12 @@ External product details and images remain attributed to the Open Facts communit
 ## Android notes
 
 The Android WebView requests camera permission only for the app's local loopback origin. The scanner uses the browser BarcodeDetector API where available and falls back to manual code entry otherwise. Device-level camera testing is required on supported Android System WebView versions before release.
+
+
+## Free-first coverage strategy
+
+The current implementation uses keyless public endpoints and does not require Google Cloud credentials. Google Books is used only for ISBN book identifiers; it is not a general product search engine. Open Library is a book-catalog fallback. Open Facts remains the community source for food, beauty, pet-food and general-products records.
+
+There is no verified, comprehensive, permanently free global retail barcode registry. Electronics, clothing, home goods, auto parts and other categories may still return no match. In those cases Kharidino must clearly offer manual entry, seller submission and administrator approval rather than inventing product details. A later provider can be added behind the same lookup function if its API, free quota, terms and image rights are verified.
+
+External data is source-attributed. Product images and fields may have separate reuse licenses; review the originating provider's current terms before bulk importing or redistributing records.

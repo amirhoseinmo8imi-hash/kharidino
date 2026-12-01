@@ -39,6 +39,7 @@ import com.kharidino.app.api.Category
 import com.kharidino.app.api.Product
 import com.kharidino.app.api.KHARIDINO_BASE_URL
 import kotlinx.coroutines.launch
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 private val Ink = Color(0xFF101828)
 private val Muted = Color(0xFF667085)
@@ -74,6 +75,30 @@ private fun KharidinoApp() {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var cartCount by remember { mutableIntStateOf(0) }
+    var barcodeMessage by remember { mutableStateOf<String?>(null) }
+    val barcodeScanner = remember(context) { GmsBarcodeScanning.getClient(context) }
+
+    fun startBarcodeScan() {
+        barcodeScanner.startScan()
+            .addOnSuccessListener { barcode ->
+                val code = barcode.rawValue?.trim().orEmpty()
+                if (code.isNotBlank()) scope.launch {
+                    barcodeMessage = "بارکد: $code\\nدر حال جست‌وجو..."
+                    try {
+                        val result = ApiClient.service.barcodeLookup(code)
+                        val found = result["found"] == true
+                        val product = result["product"] as? Map<*, *>
+                        val name = product?.get("name")?.toString() ?: result["name"]?.toString()
+                        barcodeMessage = if (found) "بارکد: $code\\n${name ?: "محصول پیدا شد"}\\nاطلاعات از کاتالوگ خریدینو دریافت شد."
+                            else result["message"]?.toString() ?: "این بارکد در کاتالوگ پیدا نشد. برای ثبت کالا ابتدا وارد حساب شو."
+                    } catch (_: Exception) {
+                        barcodeMessage = "بارکد $code خوانده شد، اما اتصال به کاتالوگ برقرار نشد. دوباره تلاش کن."
+                    }
+                }
+            }
+            .addOnCanceledListener { }
+            .addOnFailureListener { barcodeMessage = "اسکن بارکد انجام نشد. سرویس اسکن گوگل را بررسی کن." }
+    }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -128,7 +153,8 @@ private fun KharidinoApp() {
                 onProduct = { selectedProduct = it },
                 onRetry = { loadCatalog() },
                 cartCount = cartCount,
-                onCart = { openPortal(context, "cart") }
+                onCart = { openPortal(context, "cart") },
+                onScan = { startBarcodeScan() }
             )
             MainTab.CATEGORIES -> CategoryScreen(
                 Modifier.padding(padding), categories,
@@ -143,6 +169,10 @@ private fun KharidinoApp() {
             )
             MainTab.ACCOUNT -> AccountScreen(Modifier.padding(padding), onOpen = { openPortal(context, "login") })
         }
+    }
+
+    barcodeMessage?.let { message ->
+        AlertDialog(onDismissRequest = { barcodeMessage = null }, title = { Text("نتیجه اسکن بارکد") }, text = { Text(message) }, confirmButton = { TextButton(onClick = { barcodeMessage = null }) { Text("متوجه شدم") } })
     }
 
     selectedProduct?.let { product ->
@@ -161,7 +191,7 @@ private fun openPortal(context: android.content.Context, path: String) {
 private fun HomeScreen(
     modifier: Modifier, categories: List<Category>, products: List<Product>, loading: Boolean,
     error: String?, onSearch: () -> Unit, onCategory: (Int) -> Unit, onProduct: (Product) -> Unit,
-    onRetry: () -> Unit, cartCount: Int, onCart: () -> Unit
+    onRetry: () -> Unit, cartCount: Int, onCart: () -> Unit, onScan: () -> Unit
 ) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 20.dp)) {
         item {
@@ -190,7 +220,7 @@ private fun HomeScreen(
         }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FeatureTile("جست‌وجوی کد", "یافتن کالا با شناسه", Icons.Default.Search, Modifier.weight(1f)) { onSearch() }
+                FeatureTile("اسکن بارکد", "با دوربین گوشی", Icons.Default.QrCodeScanner, Modifier.weight(1f)) { onScan() }
                 FeatureTile("قیمت فروشندگان", "مقایسه در صفحه محصول", Icons.Default.CompareArrows, Modifier.weight(1f)) { onSearch() }
             }
         }

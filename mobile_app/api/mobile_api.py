@@ -44,6 +44,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
             migrations = {
                 "external_url": "ALTER TABLE product_barcode ADD COLUMN external_url VARCHAR(900) NOT NULL DEFAULT ''",
                 "image_attribution": "ALTER TABLE product_barcode ADD COLUMN image_attribution VARCHAR(200) NOT NULL DEFAULT ''",
+                "category_name": "ALTER TABLE product_barcode ADD COLUMN category_name VARCHAR(300) NOT NULL DEFAULT ''",
                 "attributes_json": "ALTER TABLE product_barcode ADD COLUMN attributes_json TEXT NOT NULL DEFAULT '{}'",
             }
             with db.engine.begin() as connection:
@@ -105,6 +106,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                 data["attributes"] = decode_attributes(getattr(approved, "attributes_json", "{}"))
                 data["external_url"] = getattr(approved, "external_url", "") or ""
                 data["image_attribution"] = getattr(approved, "image_attribution", "") or ""
+                data["category"] = getattr(approved, "category_name", "") or ""
         return data
 
     def _gtin_checksum_valid(code):
@@ -311,6 +313,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                     "attributes": decode_attributes(getattr(local, "attributes_json", "{}")),
                     "external_url": getattr(local, "external_url", "") or "",
                     "image_attribution": getattr(local, "image_attribution", "") or "",
+                    "category": getattr(local, "category_name", "") or "",
                     "product": product_json(local.product, include_offers=True),
                 })
             if local and local.status == "pending":
@@ -326,6 +329,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                     "attributes": decode_attributes(getattr(local, "attributes_json", "{}")),
                     "external_url": getattr(local, "external_url", "") or "",
                     "image_attribution": getattr(local, "image_attribution", "") or "",
+                    "category": getattr(local, "category_name", "") or "",
                 })
         result = external_barcode_lookup(normalized)
         if ProductBarcode is not None:
@@ -340,6 +344,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                 cached.image_url = result.get("image", "")
                 cached.external_url = result.get("external_url", "")[:900]
                 cached.image_attribution = result.get("image_attribution", "")[:200]
+                cached.category_name = result.get("category", "")[:300]
                 cached.attributes_json = json.dumps(result.get("attributes") or {}, ensure_ascii=False)[:50000]
                 cached.created_at = datetime.utcnow()
             elif not cached:
@@ -349,6 +354,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                     description=result.get("description", ""), image_url=result.get("image", ""),
                     external_url=result.get("external_url", "")[:900],
                     image_attribution=result.get("image_attribution", "")[:200],
+                    category_name=result.get("category", "")[:300],
                     attributes_json=json.dumps(result.get("attributes") or {}, ensure_ascii=False)[:50000],
                 )
                 db.session.add(cached)
@@ -458,6 +464,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
             "attributes": decode_attributes(getattr(row, "attributes_json", "{}")),
             "external_url": getattr(row, "external_url", "") or "",
             "image_attribution": getattr(row, "image_attribution", "") or "",
+            "category": getattr(row, "category_name", "") or "",
         } for row in rows]})
 
     @bp.post("/barcode/submissions/<int:submission_id>/approve")

@@ -6,11 +6,16 @@ those debts without silently mutating a paid settlement.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from flask import abort, flash, redirect, render_template, request, session, url_for
 from sqlalchemy import event
 from sqlalchemy.orm import Session
+
+
+def utcnow():
+    """Return naive UTC for legacy database DateTime columns."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def _money(value) -> int:
@@ -33,7 +38,7 @@ def apply_clawback_reconciliation(app, db, Store):
         reference = db.Column(db.String(180), nullable=False, unique=True, index=True)
         note = db.Column(db.String(1000), nullable=False, default="")
         processed_by = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
-        created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
+        created_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
         clawback = db.relationship("SellerClawback", backref=db.backref("resolutions", lazy=True, cascade="all, delete-orphan"))
 
     app.extensions["kharidino_seller_clawback_resolution"] = SellerClawbackResolution
@@ -46,7 +51,7 @@ def apply_clawback_reconciliation(app, db, Store):
         target = _money(clawback.amount)
         if resolved >= target and target > 0:
             clawback.status = "settled"
-            clawback.settled_at = clawback.settled_at or datetime.utcnow()
+            clawback.settled_at = clawback.settled_at or utcnow()
         elif resolved > 0:
             clawback.status = "partial"
             clawback.settled_at = None

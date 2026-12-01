@@ -15,9 +15,10 @@
 2. Cached external product match.
 3. For ISBN-13 books, query Google Books first and Open Library as a fallback (both public endpoints; no Google Cloud project or API key is required for these requests).
 4. Query Open Facts product databases (food, general products, beauty, pet food).
-5. If no result is found, the user can suggest the product for moderation.
+5. Query ProductGuru as a broad multi-category fallback for home, auto, clothing, books, music, food, electronics, tools, toys, sports, beauty, office and pet products.
+6. If no result is found, the user can suggest the product for moderation.
 
-The Open Food Facts integration uses its current v3 product endpoint and returns available structured attributes such as ingredients, allergens, origins, packaging, labels and nutrition facts. Book lookup can return authors, publisher, publication date, page count, language and cover image from Google Books or Open Library. The app identifies itself with descriptive User-Agent headers. Community database coverage is incomplete; absence from these databases does not mean a barcode is invalid.
+The Open Food Facts integration uses its current v3 product endpoint and returns available structured attributes such as ingredients, allergens, origins, packaging, labels and nutrition facts. Book lookup can return authors, publisher, publication date, page count, language and cover image from Google Books or Open Library. ProductGuru is the broad retail fallback; its public API is keyless, has a stated 60-request/minute fair-use limit, and may return identity, brand, manufacturer, category, technical attributes, certainty and source-license metadata. ProductGuru does not promise product images or prices. The app identifies itself with descriptive User-Agent headers. Community and aggregated database coverage is incomplete; absence from these databases does not mean a barcode is invalid.
 
 ## Supported barcode formats
 
@@ -29,7 +30,7 @@ A signed-in user can submit a valid barcode, product name, brand, description an
 
 ## Data attribution and limitations
 
-External product details and images remain attributed to the Open Facts community database. Kharidino does not claim that every manufacturer's barcode has a public record. The public Open Facts API applies rate limits; positive matches are cached locally. Before production launch, review the provider's current data reuse terms and add any additional licensed barcode data providers required for broader non-food retail coverage.
+External matches are cached locally with their source URL, image attribution and structured attributes. Open Facts data requires source attribution and may carry ODbL share-alike obligations; ProductGuru returns per-source license metadata that is preserved with the cached record. Google Books and Open Library book metadata is identified by its source. Kharidino must show the source and respect the license of each field/image before bulk reuse or redistribution. ProductGuru currently supplies no prices and does not guarantee images.
 
 ## Android notes
 
@@ -38,8 +39,8 @@ The Android WebView requests camera permission only for the app's local loopback
 
 ## Free-first coverage strategy
 
-The current implementation uses keyless public endpoints and does not require Google Cloud credentials. Google Books is used only for ISBN book identifiers; it is not a general product search engine. Open Library is a book-catalog fallback. Open Facts remains the community source for food, beauty, pet-food and general-products records.
+The current implementation uses keyless public endpoints and does not require Google Cloud credentials. Google Books is used only for ISBN book identifiers; Open Library is a book-catalog fallback. Open Facts provides specialist food, beauty and pet-food fields. ProductGuru broadens lookup into home and garden, auto, clothing, books, music, food, electronics, DIY/tools, toys, sports, health/beauty, industrial, office, pet and baby categories.
 
-There is no verified, comprehensive, permanently free global retail barcode registry. Electronics, clothing, home goods, auto parts and other categories may still return no match. In those cases Kharidino must clearly offer manual entry, seller submission and administrator approval rather than inventing product details. A later provider can be added behind the same lookup function if its API, free quota, terms and image rights are verified.
+The barcode metadata schema stores external URL, image attribution and JSON attributes. Existing installations are upgraded lazily on the first barcode API request by adding missing columns; no existing product or offer rows are deleted. The scanner displays returned attributes, and the admin review queue shows source links and metadata.
 
-External data is source-attributed. Product images and fields may have separate reuse licenses; review the originating provider's current terms before bulk importing or redistributing records.
+No public catalogue guarantees every barcode will match. For unknown products Kharidino offers manual entry, seller submission and administrator approval rather than inventing product details. All providers remain optional fallbacks behind the lookup function.

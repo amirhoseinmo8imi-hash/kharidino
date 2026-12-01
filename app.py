@@ -91,11 +91,16 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("FLASK_ENV", "").lower() == "production" or os.environ.get("KHARIDINO_PRODUCTION", "").lower() in {"1", "true", "yes"}
 
+# SQLite remains the zero-configuration local/offline default. Production can
+# use PostgreSQL by setting DATABASE_URL in the deployment environment.
+database_url = (os.environ.get("DATABASE_URL") or "").strip()
+if database_url.startswith("postgres://"):
+    database_url = "postgresql://" + database_url[len("postgres://"):]
 app.config["SQLALCHEMY_DATABASE_URI"] = (
-    "sqlite:///" + str(BASE_DIR / "kharidino.db")
+    database_url or ("sqlite:///" + str(BASE_DIR / "kharidino.db"))
 )
-
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
 
 # حداکثر حجم آپلود: 100MB
 app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024

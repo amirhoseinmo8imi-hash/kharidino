@@ -2,6 +2,9 @@ package com.kharidino.app
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
+import android.webkit.PermissionRequest
 import android.app.DownloadManager
 import android.net.Uri
 import android.webkit.ValueCallback
@@ -35,6 +38,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var webView: WebView
     private var uploadCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingCameraRequest: PermissionRequest? = null
     private val localUrl = "http://127.0.0.1:8765/"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -152,6 +156,23 @@ class MainActivity : ComponentActivity() {
                 }
             }
             webChromeClient = object : WebChromeClient() {
+                override fun onPermissionRequest(request: PermissionRequest?) {
+                    if (request == null) return
+                    runOnUiThread {
+                        val isLocalOrigin = request.origin.host == "127.0.0.1"
+                        val requestsCamera = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+                        if (!isLocalOrigin || !requestsCamera) {
+                            request.deny()
+                        } else if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                            request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+                        } else {
+                            pendingCameraRequest?.deny()
+                            pendingCameraRequest = request
+                            requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA_PERMISSION_REQUEST)
+                        }
+                    }
+                }
+
                 override fun onShowFileChooser(
                     webView: WebView?,
                     filePathCallback: ValueCallback<Array<Uri>>?,
@@ -198,6 +219,23 @@ class MainActivity : ComponentActivity() {
     }
 
     @Deprecated("Deprecated in Android")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == CAMERA_PERMISSION_REQUEST) {
+            val request = pendingCameraRequest
+            pendingCameraRequest = null
+            if (request != null) {
+                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+                } else {
+                    request.deny()
+                    Toast.makeText(this, "برای اسکن بارکد، اجازه دوربین لازم است.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    @Deprecated("Deprecated in Android")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == FILE_PICKER_REQUEST) {
@@ -209,6 +247,8 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         uploadCallback?.onReceiveValue(null)
         uploadCallback = null
+        pendingCameraRequest?.deny()
+        pendingCameraRequest = null
         if (::webView.isInitialized) webView.destroy()
         executor.shutdownNow()
         super.onDestroy()
@@ -216,5 +256,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val FILE_PICKER_REQUEST = 7301
+        private const val CAMERA_PERMISSION_REQUEST = 7302
     }
 }

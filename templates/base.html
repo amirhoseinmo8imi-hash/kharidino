@@ -59,6 +59,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-navigation-system.css', v='2026-11-28-2') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-display-preferences.css', v='2026-11-30-1') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-settings-centre.css', v='2026-12-01-1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-ui-foundation-v3.css', v='2026-12-01-2') }}">
 </head>
 <body class="{% if request.endpoint in ['login', 'register'] %}kh-auth-shell{% elif request.endpoint == 'home' %}kh-home-page{% elif request.endpoint and request.endpoint.startswith('admin') %}kh-admin-page{% else %}kh-inner-page{% endif %}">
 {% if config.get('KHARIDINO_ANDROID_LOCAL') %}

@@ -130,7 +130,22 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
             if local and local.status == "pending":
                 return jsonify({"found": False, "pending": True, "barcode": normalized,
                                 "message": "این کالا برای بررسی فروشنده ثبت شده است."})
+            if local and local.status == "external":
+                return jsonify({
+                    "found": True, "source": local.source, "barcode": normalized,
+                    "name": local.product_name, "brand": local.brand,
+                    "description": local.description, "image": local.image_url,
+                    "image_attribution": "Open Facts community database",
+                })
         result = external_barcode_lookup(normalized)
+        if result.get("found") and ProductBarcode is not None:
+            cached = ProductBarcode(
+                code=normalized, status="external", source=result.get("source", "open_facts"),
+                product_name=result.get("name", ""), brand=result.get("brand", ""),
+                description=result.get("description", ""), image_url=result.get("image", ""),
+            )
+            db.session.add(cached)
+            db.session.commit()
         return jsonify(result)
 
     @bp.post("/barcode/submit")
@@ -173,13 +188,24 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
         if existing:
             if existing.status == "approved" and existing.product:
                 return jsonify({"error": "product_already_exists", "product_id": existing.product_id}), 409
-            return jsonify({"error": "submission_already_exists", "status": existing.status}), 409
-        submission = ProductBarcode(
-            code=normalized, status="pending", source="seller",
-            submitted_by=session["user_id"], product_name=name, brand=brand,
-            description=description, image_url=image_url_value,
-        )
-        db.session.add(submission)
+            if existing.status != "external":
+                return jsonify({"error": "submission_already_exists", "status": existing.status}), 409
+            existing.status = "pending"
+            existing.source = "seller"
+            existing.submitted_by = session["user_id"]
+            existing.product_name = name
+            existing.brand = brand
+            existing.description = description
+            if image_url_value:
+                existing.image_url = image_url_value
+            submission = existing
+        else:
+            submission = ProductBarcode(
+                code=normalized, status="pending", source="seller",
+                submitted_by=session["user_id"], product_name=name, brand=brand,
+                description=description, image_url=image_url_value,
+            )
+            db.session.add(submission)
         db.session.commit()
         return jsonify({"ok": True, "status": "pending", "barcode": normalized,
                         "message": "درخواست ثبت کالا برای بررسی مدیر ارسال شد."}), 201

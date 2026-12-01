@@ -1,6 +1,4 @@
 """Seller-facing shipment controls with strict store ownership."""
-from datetime import datetime
-
 from flask import abort, jsonify, request
 
 from app import app, db, Order, utcnow

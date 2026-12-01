@@ -94,5 +94,5 @@ def test_android_bundle_includes_pillow_for_secure_image_uploads():
     gradle = (ROOT / "mobile_app/android/app/build.gradle.kts").read_text(encoding="utf-8")
     security = (ROOT / "security_hardening.py").read_text(encoding="utf-8")
 
-    assert 'install("Pillow==10.4.0")' in gradle
+    assert 'install("Pillow==11.0.0")' in gradle
     assert "from PIL import Image" in security

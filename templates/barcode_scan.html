@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}اسکن محصول | خریدینو{% endblock %}
+{% block extra_css %}
+<style>
+.kh-barcode-page{max-width:900px;margin:26px auto;padding:0 16px 48px;color:var(--ku-text,#222)}
+.kh-barcode-head{text-align:center;margin:0 auto 22px}.kh-barcode-head h1{font-size:clamp(22px,4vw,32px);margin:0 0 8px}.kh-barcode-head p{color:#717987;line-height:1.9;margin:0}
+.kh-barcode-panel{background:var(--ku-card,#fff);border:1px solid var(--ku-border,#e7e9ef);border-radius:20px;padding:18px;box-shadow:0 10px 32px rgba(20,30,50,.06)}
+.kh-barcode-actions{display:flex;gap:10px;flex-wrap:wrap}.kh-barcode-actions input{flex:1;min-width:180px;padding:13px;border:1px solid #dfe3ea;border-radius:12px;font-size:16px;direction:ltr;text-align:center}
+.kh-barcode-btn{border:0;border-radius:12px;padding:12px 18px;background:#ef4056;color:#fff;font-weight:800;cursor:pointer;min-height:46px}.kh-barcode-btn.secondary{background:#edf0f5;color:#283244}
+.kh-barcode-camera{display:none;margin-top:16px;overflow:hidden;border-radius:16px;background:#080d18;min-height:220px;position:relative}.kh-barcode-camera.active{display:block}.kh-barcode-camera video{display:block;width:100%;max-height:420px;object-fit:cover}.kh-barcode-frame{position:absolute;left:12%;right:12%;top:36%;height:28%;border:2px solid #fff;border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.24);pointer-events:none}
+.kh-barcode-status{margin:14px 0 0;padding:11px 13px;border-radius:12px;background:#f4f6fa;color:#505a68;line-height:1.8}.kh-barcode-result{display:none;margin-top:18px}.kh-barcode-result.show{display:block}.kh-barcode-product{display:grid;grid-template-columns:130px minmax(0,1fr);gap:16px;align-items:center}.kh-barcode-product img{width:130px;height:130px;object-fit:contain;background:#fff;border:1px solid #eceef2;border-radius:14px}.kh-barcode-product h2{margin:0 0 8px;font-size:19px}.kh-barcode-product p{margin:4px 0;color:#657080;line-height:1.8}.kh-barcode-source{font-size:11px;color:#7a8492}.kh-barcode-submit{display:none;margin-top:18px;border-top:1px solid #edf0f4;padding-top:18px}.kh-barcode-submit.show{display:block}.kh-barcode-submit input,.kh-barcode-submit textarea{width:100%;padding:12px;border:1px solid #dfe3ea;border-radius:11px;margin:6px 0 12px}.kh-barcode-submit label{font-size:13px;font-weight:700}
+@media(max-width:520px){.kh-barcode-panel{padding:13px}.kh-barcode-product{grid-template-columns:88px minmax(0,1fr);gap:11px}.kh-barcode-product img{width:88px;height:88px}.kh-barcode-product h2{font-size:16px}.kh-barcode-actions>*{width:100%}}
+</style>
+{% endblock %}
+{% block content %}
+<main class="kh-barcode-page" dir="rtl">
+  <header class="kh-barcode-head"><h1>شناسه‌یاب هوشمند محصولات</h1><p>بارکد کالا را اسکن کن یا شماره آن را وارد کن تا مشخصات و تصویر محصول را پیدا کنیم.</p></header>
+  <section class="kh-barcode-panel">
+    <div class="kh-barcode-actions">
+      <input id="khBarcodeInput" inputmode="numeric" autocomplete="off" maxlength="32" placeholder="مثلاً 3017620422003" aria-label="شماره بارکد">
+      <button class="kh-barcode-btn" id="khBarcodeSearch" type="button">جست‌وجوی محصول</button>
+      <button class="kh-barcode-btn secondary" id="khBarcodeStart" type="button">اسکن با دوربین</button>
+    </div>
+    <div class="kh-barcode-camera" id="khBarcodeCamera"><video id="khBarcodeVideo" playsinline muted></video><div class="kh-barcode-frame"></div></div>
+    <div class="kh-barcode-status" id="khBarcodeStatus" role="status" aria-live="polite">برای شروع، بارکد را وارد کن یا دوربین را روشن کن.</div>
+    <article class="kh-barcode-result" id="khBarcodeResult">
+      <div class="kh-barcode-product"><img id="khBarcodeImage" alt="تصویر محصول" hidden><div><h2 id="khBarcodeName"></h2><p id="khBarcodeBrand"></p><p id="khBarcodeDescription"></p><p class="kh-barcode-source" id="khBarcodeSource"></p><a id="khBarcodeProductLink" hidden class="btn btn-primary">مشاهده محصول در خریدینو</a></div></div>
+    </article>
+    <form class="kh-barcode-submit" id="khBarcodeSubmit">
+      <h3>محصول پیدا نشد؟ آن را به خریدینو معرفی کن</h3>
+      <p>درخواست ثبت کالا پس از بررسی مدیر در کاتالوگ عمومی نمایش داده می‌شود.</p>
+      <input type="hidden" name="barcode" id="khSubmitBarcode">
+      <label>نام محصول</label><input name="name" id="khSubmitName" maxlength="200" required>
+      <label>برند</label><input name="brand" id="khSubmitBrand" maxlength="160">
+      <label>توضیحات یا وزن/حجم</label><textarea name="description" id="khSubmitDescription" rows="3" maxlength="1200"></textarea>
+      <label>آدرس تصویر (اختیاری، HTTPS)</label><input name="image_url" id="khSubmitImage" type="url" maxlength="900" placeholder="https://...">
+      <button class="kh-barcode-btn" type="submit">ارسال برای بررسی</button>
+    </form>
+  </section>
+</main>
+<script>
+(()=> {
+ const el=id=>document.getElementById(id);
+ const input=el("khBarcodeInput"), status=el("khBarcodeStatus"), result=el("khBarcodeResult"), submit=el("khBarcodeSubmit");
+ let stream=null, detector=null, scanning=false, raf=0;
+ const say=t=>status.textContent=t;
+ const stopCamera=()=>{scanning=false;cancelAnimationFrame(raf);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}el("khBarcodeCamera").classList.remove("active");el("khBarcodeStart").textContent="اسکن با دوربین";};
+ const showProduct=data=>{
+   result.classList.add("show");submit.classList.remove("show");
+   el("khBarcodeName").textContent=data.name||"محصول بدون نام";
+   el("khBarcodeBrand").textContent=data.brand?("برند: "+data.brand):"";
+   el("khBarcodeDescription").textContent=data.description||data.quantity||"";
+   el("khBarcodeSource").textContent=data.source==="kharidino"?"ثبت‌شده در کاتالوگ خریدینو":("منبع اطلاعات: "+(data.image_attribution||data.source||"بانک اطلاعات محصول"));
+   const img=el("khBarcodeImage");if(data.image){img.src=data.image;img.hidden=false;}else{img.removeAttribute("src");img.hidden=true;}
+   const link=el("khBarcodeProductLink");if(data.product&&data.product.id){link.href="/product/"+data.product.id;link.hidden=false;}else link.hidden=true;
+ };
+ const lookup=async code=>{
+   const clean=(code||"").replace(/[\s-]/g,"");if(!/^\d{8,14}$/.test(clean)){say("شماره بارکد باید بین ۸ تا ۱۴ رقم باشد.");return;}
+   input.value=clean;say("در حال جست‌وجوی محصول...");result.classList.remove("show");submit.classList.remove("show");
+   try{
+     const res=await fetch("/api/mobile/barcode/"+encodeURIComponent(clean),{headers:{Accept:"application/json"}});
+     const data=await res.json();
+     if(data.found){showProduct(data.product?{...data.product,...data}:data);say("محصول پیدا شد.");return;}
+     if(data.pending){say(data.message||"این محصول در انتظار بررسی است.");return;}
+     el("khSubmitBarcode").value=clean;el("khSubmitName").value=data.name||"";el("khSubmitBrand").value=data.brand||"";el("khSubmitDescription").value=data.description||"";el("khSubmitImage").value=data.image||"";
+     submit.classList.add("show");say("محصول در بانک‌های متصل پیدا نشد. اگر فروشنده یا صاحب کالا هستی، اطلاعاتش را برای بررسی ثبت کن.");
+   }catch(e){say("اتصال برقرار نشد. اینترنت را بررسی کن و دوباره تلاش کن.");}
+ };
+ el("khBarcodeSearch").addEventListener("click",()=>lookup(input.value));
+ input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();lookup(input.value);}});
+ el("khBarcodeStart").addEventListener("click",async()=>{
+   if(scanning){stopCamera();return;}
+   if(!("BarcodeDetector" in window)){say("اسکن مستقیم در این مرورگر پشتیبانی نمی‌شود؛ شماره بارکد را دستی وارد کن.");return;}
+   if(!navigator.mediaDevices?.getUserMedia){say("دسترسی دوربین در این مرورگر در دسترس نیست.");return;}
+   try{
+     const formats=await BarcodeDetector.getSupportedFormats();
+     const wanted=["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","codabar"];
+     detector=new BarcodeDetector({formats:wanted.filter(f=>formats.includes(f))});
+     if(!wanted.some(f=>formats.includes(f))){say("فرمت بارکد در این دستگاه پشتیبانی نمی‌شود.");return;}
+     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+     el("khBarcodeVideo").srcObject=stream;await el("khBarcodeVideo").play();
+     el("khBarcodeCamera").classList.add("active");el("khBarcodeStart").textContent="توقف دوربین";scanning=true;say("بارکد را داخل کادر قرار بده.");
+     const tick=async()=>{if(!scanning)return;try{const hits=await detector.detect(el("khBarcodeVideo"));if(hits.length&&hits[0].rawValue){const code=hits[0].rawValue;stopCamera();lookup(code);return;}}catch(e){}raf=requestAnimationFrame(tick);};tick();
+   }catch(e){stopCamera();say("دسترسی دوربین داده نشد یا دوربین قابل استفاده نیست. می‌توانی کد را دستی وارد کنی.");}
+ });
+ submit.addEventListener("submit",async e=>{
+   e.preventDefault();const payload=Object.fromEntries(new FormData(submit).entries());
+   try{const res=await fetch("/api/mobile/barcode/submit",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":document.querySelector('meta[name="csrf-token"]')?.content||""},body:JSON.stringify(payload)});const data=await res.json();if(res.status===401){say("برای ثبت محصول ابتدا وارد حساب کاربری شو.");return;}if(res.ok){submit.classList.remove("show");say(data.message||"درخواست ثبت ارسال شد.");}else say(data.message||"ثبت درخواست انجام نشد.");}catch(e){say("ارسال درخواست ممکن نشد. دوباره تلاش کن.");}
+ });
+ window.addEventListener("pagehide",stopCamera);
+})();
+</script>
+{% endblock %}

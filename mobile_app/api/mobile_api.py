@@ -251,6 +251,47 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                 }
             except (requests.RequestException, ValueError, TypeError):
                 continue
+        # Broad multi-category public catalogue. It aggregates general retail,
+        # books, music, electronics, home, auto, clothing and other categories.
+        # It is queried only after specialist Open Facts databases so their
+        # richer ingredients/nutrition data is not lost.
+        try:
+            response = requests.get(
+                "https://myproduct.guru/lookup/" + code + ".json",
+                headers={"User-Agent": "Kharidino/1.1 (barcode product discovery)"},
+                timeout=(2.5, 6),
+            )
+            if response.status_code == 200:
+                payload = response.json()
+                if isinstance(payload, dict):
+                    name = (payload.get("name") or payload.get("product_name") or payload.get("title") or "").strip()
+                    if name:
+                        attrs = payload.get("attributes") or payload.get("technical_attributes") or {}
+                        if not isinstance(attrs, (dict, list)):
+                            attrs = {"raw_attributes": str(attrs)[:4000]}
+                        attrs = {
+                            "manufacturer": payload.get("manufacturer") or "",
+                            "certainty": payload.get("certainty"),
+                            "licenses": payload.get("licenses") or [],
+                            "source_detail": payload.get("source") or "ProductGuru",
+                            "attributes": attrs,
+                        }
+                        return {
+                            "found": True,
+                            "source": "productguru",
+                            "barcode": code,
+                            "name": name[:200],
+                            "brand": (payload.get("brand") or "")[:160],
+                            "description": (payload.get("description") or "")[:1200],
+                            "image": (payload.get("image") or payload.get("image_url") or "")[:900],
+                            "image_attribution": (payload.get("image_attribution") or "ProductGuru (image may not be provided)")[:200],
+                            "category": (payload.get("category_name") or payload.get("category") or "")[:300],
+                            "quantity": (payload.get("quantity") or "")[:100],
+                            "external_url": (payload.get("web_url") or ("https://myproduct.guru/p/" + code))[:900],
+                            "attributes": attrs,
+                        }
+        except (requests.RequestException, ValueError, TypeError):
+            pass
         return {"found": False, "barcode": code}
 
     @bp.get("/barcode/<code>")

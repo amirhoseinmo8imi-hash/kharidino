@@ -57,6 +57,29 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
             app.logger.exception("Could not upgrade barcode metadata schema")
             return False
 
+    def safe_attributes_json(value, max_bytes=50000):
+        """Serialize metadata without ever storing a truncated, invalid JSON document."""
+        if not isinstance(value, (dict, list)):
+            value = {}
+        try:
+            encoded = json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str)
+        except (TypeError, ValueError, OverflowError):
+            encoded = "{}"
+        if len(encoded.encode("utf-8")) <= max_bytes:
+            return encoded
+        # Keep a valid, bounded JSON object and make truncation explicit.
+        preview = encoded.encode("utf-8")[:max_bytes - 128].decode("utf-8", errors="ignore")
+        while preview:
+            try:
+                json.loads(preview)
+                break
+            except ValueError:
+                preview = preview[:-1]
+        compact = json.dumps({"truncated": True, "preview": preview}, ensure_ascii=False)
+        if len(compact.encode("utf-8")) <= max_bytes:
+            return compact
+        return json.dumps({"truncated": True}, ensure_ascii=False)
+
     def decode_attributes(raw):
         try:
             value = json.loads(raw or "{}")
@@ -345,7 +368,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                 cached.external_url = result.get("external_url", "")[:900]
                 cached.image_attribution = result.get("image_attribution", "")[:200]
                 cached.category_name = result.get("category", "")[:300]
-                cached.attributes_json = json.dumps(result.get("attributes") or {}, ensure_ascii=False)[:50000]
+                cached.attributes_json = safe_attributes_json(result.get("attributes") or {})
                 cached.created_at = datetime.utcnow()
             elif not cached:
                 cached = ProductBarcode(
@@ -390,7 +413,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                 raw_attributes = {}
         if not isinstance(raw_attributes, (dict, list)):
             raw_attributes = {}
-        attributes_json = json.dumps(raw_attributes, ensure_ascii=False)[:50000]
+        attributes_json = safe_attributes_json(raw_attributes)
         if not normalized or not name:
             return jsonify({"error": "barcode_and_name_required", "message": "بارکد معتبر و نام کالا الزامی است."}), 400
         if image_url_value and not image_url_value.startswith("https://"):

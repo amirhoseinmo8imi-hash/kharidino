@@ -1,4 +1,3 @@
-import imghdr
 import re
 import uuid
 from pathlib import Path
@@ -10,8 +9,7 @@ from flask import Blueprint, jsonify, request, session, render_template, abort
 def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode=None):
     """Register the mobile API once.
 
-    The API is intentionally read-only here. Authentication can be added later
-    for account/order features without weakening the public catalog endpoints.
+    The API exposes public catalog lookup and authenticated, moderated barcode product submissions.
     """
     if "mobile_api.health" in app.view_functions:
         return app
@@ -64,15 +62,32 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
             data["offers"] = offers
         return data
 
-    def normalize_barcode(raw):
-        code = re.sub(r"[\\s-]", "", str(raw or ""))
-        if not code.isdigit() or len(code) not in {8, 12, 13, 14}:
-            return None
+    def _gtin_checksum_valid(code):
         digits = [int(ch) for ch in code]
         check = digits.pop()
-        total = sum(value * (3 if (len(digits) - index) % 2 else 1) for index, value in enumerate(digits))
-        expected = (10 - total % 10) % 10
-        return code if check == expected else None
+        total = sum(value * (3 if (len(digits) - index) % 2 else 1)
+                    for index, value in enumerate(digits))
+        return check == (10 - total % 10) % 10
+
+    def normalize_barcode(raw):
+        # Normalize separators and expand UPC-E to a canonical UPC-A identity.
+        code = re.sub(r"[\s-]", "", str(raw or ""))
+        if not code.isdigit():
+            return None
+        if len(code) == 8 and code[0] in "01":
+            ns, a, b, c, d, e, f, check = code
+            if f in "012":
+                upca = ns + a + b + f + "0000" + c + d + e + check
+            elif f == "3":
+                upca = ns + a + b + c + "00000" + d + e + check
+            elif f == "4":
+                upca = ns + a + b + c + d + "00000" + e + check
+            else:
+                upca = ns + a + b + c + d + e + "0000" + f + check
+            return upca if _gtin_checksum_valid(upca) else None
+        if len(code) not in {8, 12, 13, 14}:
+            return None
+        return code if _gtin_checksum_valid(code) else None
 
     def external_barcode_lookup(code):
         # Open Facts databases are community-maintained; coverage is strongest
@@ -170,10 +185,16 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
             if len(raw_image) > 5 * 1024 * 1024:
                 return jsonify({"error": "image_too_large", "message": "حجم تصویر حداکثر ۵ مگابایت است."}), 413
             try:
-                image_format = imghdr.what(None, h=raw_image)
-                if image_format not in {"jpeg", "png", "webp"}:
+                # imghdr was removed in Python 3.13+. Validate real file signatures.
+                if raw_image.startswith(b"\xff\xd8\xff"):
+                    image_format = "jpeg"
+                elif raw_image.startswith(b"\x89PNG\r\n\x1a\n"):
+                    image_format = "png"
+                elif len(raw_image) >= 12 and raw_image[:4] == b"RIFF" and raw_image[8:12] == b"WEBP":
+                    image_format = "webp"
+                else:
                     raise ValueError("unsupported image format")
-            except Exception:
+            except (TypeError, ValueError):
                 return jsonify({"error": "invalid_image", "message": "فقط تصویر معتبر JPG، PNG یا WEBP پذیرفته می‌شود."}), 400
             extension = {"jpeg": ".jpg", "png": ".png", "webp": ".webp"}[image_format]
             relative_dir = Path("uploads") / "products" / "barcodes"

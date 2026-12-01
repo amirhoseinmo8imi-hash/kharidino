@@ -1,10 +1,9 @@
-import io
+import imghdr
 import re
 import uuid
 from pathlib import Path
 
 import requests
-from PIL import Image
 from flask import Blueprint, jsonify, request, session, render_template, abort
 
 
@@ -170,14 +169,12 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
             if len(raw_image) > 5 * 1024 * 1024:
                 return jsonify({"error": "image_too_large", "message": "حجم تصویر حداکثر ۵ مگابایت است."}), 413
             try:
-                image = Image.open(io.BytesIO(raw_image))
-                image_format = image.format
-                if image_format not in {"JPEG", "PNG", "WEBP"}:
+                image_format = imghdr.what(None, h=raw_image)
+                if image_format not in {"jpeg", "png", "webp"}:
                     raise ValueError("unsupported image format")
-                image.verify()
             except Exception:
                 return jsonify({"error": "invalid_image", "message": "فقط تصویر معتبر JPG، PNG یا WEBP پذیرفته می‌شود."}), 400
-            extension = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}[image_format]
+            extension = {"jpeg": ".jpg", "png": ".png", "webp": ".webp"}[image_format]
             relative_dir = Path("uploads") / "products" / "barcodes"
             destination_dir = Path(app.static_folder) / relative_dir
             destination_dir.mkdir(parents=True, exist_ok=True)

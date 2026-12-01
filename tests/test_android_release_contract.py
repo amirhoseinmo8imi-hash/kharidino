@@ -27,8 +27,8 @@ def test_android_release_workflow_builds_and_uploads_both_variants():
 def test_android_app_version_increments_for_bundle_refresh():
     gradle = (ROOT / "mobile_app/android/app/build.gradle.kts").read_text(encoding="utf-8")
 
-    assert "versionCode = 6" in gradle
-    assert 'versionName = "1.0.4"' in gradle
+    assert "versionCode = 7" in gradle
+    assert 'versionName = "1.1.0"' in gradle
 
 
 def test_android_bundle_contains_the_runtime_payment_adapter():
@@ -65,3 +65,18 @@ def test_android_manifest_only_allows_cleartext_for_loopback():
     assert 'android:usesCleartextTraffic="false"' in manifest
     assert 'cleartextTrafficPermitted="false"' in network
     assert '<domain includeSubdomains="false">127.0.0.1</domain>' in network
+
+ 
+def test_android_embedded_server_waits_until_loopback_is_ready():
+    server = (ROOT / "mobile_app/android/app/src/main/python/android_server.py").read_text(encoding="utf-8")
+    assert 'socket.create_connection(("127.0.0.1", int(port))' in server
+    assert "deadline = time.monotonic() + 8.0" in server
+    assert "server.server_close()" in server
+
+
+def test_android_launcher_uses_kharidino_magenta_cart_branding():
+    foreground = (ROOT / "mobile_app/android/app/src/main/res/drawable/ic_launcher_foreground.xml").read_text(encoding="utf-8")
+    colors = (ROOT / "mobile_app/android/app/src/main/res/values/colors.xml").read_text(encoding="utf-8")
+    assert "#FFFFD56A" in foreground
+    assert "#FFFFFBFF" in foreground
+    assert "#FF176B" in colors

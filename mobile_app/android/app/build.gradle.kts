@@ -14,7 +14,7 @@ chaquopy {
             install("python-dotenv==1.0.1")
             install("requests==2.32.3")
             // Required by security_hardening._validate_image for safe image uploads.
-            install("Pillow==10.4.0")
+            install("Pillow==11.0.0")
         }
     }
 }

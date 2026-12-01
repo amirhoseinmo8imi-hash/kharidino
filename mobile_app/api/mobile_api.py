@@ -511,6 +511,177 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
         db.session.commit()
         return jsonify({"ok": True, "product_id": product.id, "barcode": row.code}), 201
 
+    def current_mobile_user():
+        from app import User
+        user_id = session.get("user_id")
+        return db.session.get(User, user_id) if user_id else None
+
+    def cart_payload():
+        raw = session.get("cart", {})
+        if not isinstance(raw, dict):
+            raw = {}
+        clean = {}
+        items = []
+        total = 0
+        for raw_id, raw_quantity in raw.items():
+            try:
+                product_id = int(raw_id)
+                quantity = max(1, min(99, int(raw_quantity)))
+            except (TypeError, ValueError):
+                continue
+            product = db.session.get(Product, product_id)
+            if not product or not product.active:
+                continue
+            offers = (
+                db.session.query(Offer.price)
+                .join(Store, Offer.store_id == Store.id)
+                .filter(Offer.product_id == product.id, Offer.in_stock.is_(True),
+                        Offer.price > 0, Store.active.is_(True))
+                .order_by(Offer.price.asc())
+                .all()
+            )
+            unit_price = int(offers[0][0]) if offers else int(product.price or 0)
+            subtotal = unit_price * quantity
+            clean[str(product.id)] = quantity
+            items.append({"product": product_json(product, include_offers=True),
+                          "quantity": quantity, "unit_price": unit_price,
+                          "subtotal": subtotal})
+            total += subtotal
+        if clean != raw:
+            session["cart"] = clean
+            session.modified = True
+        return {"items": items, "count": sum(item["quantity"] for item in items),
+                "total": total, "currency": "IRR"}
+
+    @bp.get("/session")
+    def mobile_session():
+        user = current_mobile_user()
+        if not user:
+            return jsonify({"authenticated": False, "user": None})
+        return jsonify({"authenticated": True, "user": {
+            "id": user.id, "name": user.name, "email": user.email, "role": user.role
+        }})
+
+    @bp.post("/auth/register")
+    def mobile_register():
+        from app import User
+        from werkzeug.security import generate_password_hash
+        payload = request.get_json(silent=True) or {}
+        name = clean_query(payload.get("name"), 120)
+        email = clean_query(payload.get("email"), 254).lower()
+        password = str(payload.get("password") or "")
+        if (not name or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
+                or not 8 <= len(password) <= 128):
+            return jsonify({"error": "invalid_registration",
+                            "message": "نام، ایمیل معتبر و رمز عبور ۸ تا ۱۲۸ کاراکتری لازم است."}), 400
+        if User.query.filter_by(email=email).first():
+            return jsonify({"error": "email_exists", "message": "این ایمیل قبلاً ثبت شده است."}), 409
+        local_first_admin = bool(app.config.get("KHARIDINO_ANDROID_LOCAL")) and User.query.filter_by(role="admin").count() == 0
+        user = User(name=name, email=email, password=generate_password_hash(password),
+                    role="admin" if local_first_admin else "user")
+        db.session.add(user)
+        db.session.commit()
+        session.clear()
+        session["user_id"] = user.id
+        session["cart"] = {}
+        session.modified = True
+        return jsonify({"ok": True, "authenticated": True, "user": {
+            "id": user.id, "name": user.name, "email": user.email, "role": user.role
+        }}), 201
+
+    @bp.post("/auth/login")
+    def mobile_login():
+        from app import User
+        from werkzeug.security import check_password_hash
+        payload = request.get_json(silent=True) or {}
+        email = clean_query(payload.get("email"), 254).lower()
+        password = str(payload.get("password") or "")
+        user = User.query.filter_by(email=email).first() if email and password else None
+        if not user or len(password) > 128 or not check_password_hash(user.password, password):
+            return jsonify({"error": "invalid_credentials", "message": "ایمیل یا رمز عبور نادرست است."}), 401
+        old_cart = session.get("cart", {})
+        if not isinstance(old_cart, dict):
+            old_cart = {}
+        session.clear()
+        session["user_id"] = user.id
+        session["cart"] = old_cart
+        session.modified = True
+        return jsonify({"ok": True, "authenticated": True, "user": {
+            "id": user.id, "name": user.name, "email": user.email, "role": user.role
+        }})
+
+    @bp.post("/auth/logout")
+    def mobile_logout():
+        session.clear()
+        return jsonify({"ok": True, "authenticated": False})
+
+    @bp.get("/cart")
+    def mobile_cart():
+        return jsonify(cart_payload())
+
+    @bp.post("/cart/items/<int:product_id>")
+    def mobile_cart_add(product_id):
+        product = Product.query.filter_by(id=product_id, active=True).first()
+        if not product:
+            return jsonify({"error": "product_not_found"}), 404
+        raw = session.get("cart", {})
+        if not isinstance(raw, dict):
+            raw = {}
+        try:
+            quantity = int(raw.get(str(product_id), 0)) + int((request.get_json(silent=True) or {}).get("quantity", 1))
+        except (TypeError, ValueError):
+            return jsonify({"error": "invalid_quantity"}), 400
+        if quantity < 1 or quantity > 99:
+            return jsonify({"error": "quantity_out_of_range"}), 400
+        raw[str(product_id)] = quantity
+        session["cart"] = raw
+        session.modified = True
+        return jsonify(cart_payload())
+
+    @bp.put("/cart/items/<int:product_id>")
+    def mobile_cart_update(product_id):
+        payload = request.get_json(silent=True) or {}
+        try:
+            quantity = int(payload.get("quantity", 0))
+        except (TypeError, ValueError):
+            return jsonify({"error": "invalid_quantity"}), 400
+        if quantity < 0 or quantity > 99:
+            return jsonify({"error": "quantity_out_of_range"}), 400
+        raw = session.get("cart", {})
+        if not isinstance(raw, dict):
+            raw = {}
+        if quantity == 0:
+            raw.pop(str(product_id), None)
+        else:
+            if not Product.query.filter_by(id=product_id, active=True).first():
+                return jsonify({"error": "product_not_found"}), 404
+            raw[str(product_id)] = quantity
+        session["cart"] = raw
+        session.modified = True
+        return jsonify(cart_payload())
+
+    @bp.delete("/cart/items/<int:product_id>")
+    def mobile_cart_remove(product_id):
+        raw = session.get("cart", {})
+        if not isinstance(raw, dict):
+            raw = {}
+        raw.pop(str(product_id), None)
+        session["cart"] = raw
+        session.modified = True
+        return jsonify(cart_payload())
+
+    @bp.get("/account/capabilities")
+    def mobile_capabilities():
+        user = current_mobile_user()
+        if not user:
+            return jsonify({"authenticated": False, "role": None, "capabilities": []})
+        capabilities = ["catalog", "cart", "orders", "profile"]
+        if user.role in {"seller", "merchant", "admin"}:
+            capabilities.append("seller")
+        if user.role == "admin":
+            capabilities.append("admin")
+        return jsonify({"authenticated": True, "role": user.role, "capabilities": capabilities})
+
     @bp.get("/health")
     def health():
         return jsonify({"ok": True, "service": "kharidino-mobile-api"})

@@ -36,9 +36,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import com.kharidino.app.api.ApiClient
 import com.kharidino.app.api.Category
+import com.kharidino.app.api.CartResponse
 import com.kharidino.app.api.Product
 import com.kharidino.app.api.KHARIDINO_BASE_URL
 import kotlinx.coroutines.launch
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 private val Ink = Color(0xFF101828)
 private val Muted = Color(0xFF667085)
@@ -60,7 +62,7 @@ class NativeHomeActivity : ComponentActivity() {
 }
 
 private enum class MainTab(val label: String) {
-    HOME("خانه"), CATEGORIES("دسته‌ها"), SEARCH("جست‌وجو"), ACCOUNT("حساب")
+    HOME("خانه"), CATEGORIES("دسته‌ها"), SEARCH("جست‌وجو"), CART("سبد"), ACCOUNT("حساب")
 }
 
 @Composable
@@ -74,8 +76,55 @@ private fun KharidinoApp() {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var cartCount by remember { mutableIntStateOf(0) }
+    var cart by remember { mutableStateOf<CartResponse?>(null) }
+    var cartError by remember { mutableStateOf<String?>(null) }
+    var barcodeMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val barcodeScanner = remember(context) { GmsBarcodeScanning.getClient(context) }
+
+    fun startBarcodeScan() {
+        barcodeScanner.startScan()
+            .addOnSuccessListener { barcode ->
+                val code = barcode.rawValue?.trim().orEmpty()
+                if (code.isNotBlank()) scope.launch {
+                    barcodeMessage = "بارکد: $code\nدر حال جست‌وجو..."
+                    try {
+                        val result = ApiClient.service.barcodeLookup(code)
+                        val found = result["found"] == true
+                        val product = result["product"] as? Map<*, *>
+                        val name = product?.get("name")?.toString() ?: result["name"]?.toString()
+                        barcodeMessage = if (found) "بارکد: $code\n${name ?: "محصول پیدا شد"}\nاطلاعات از کاتالوگ خریدینو دریافت شد."
+                            else result["message"]?.toString() ?: "این بارکد در کاتالوگ پیدا نشد. برای ثبت کالا ابتدا وارد حساب شو."
+                    } catch (_: Exception) {
+                        barcodeMessage = "بارکد $code خوانده شد، اما اتصال به کاتالوگ برقرار نشد. دوباره تلاش کن."
+                    }
+                }
+            }
+            .addOnCanceledListener { }
+            .addOnFailureListener { barcodeMessage = "اسکن بارکد انجام نشد. سرویس اسکن گوگل را بررسی کن." }
+    }
+
+    fun refreshCart() {
+        scope.launch {
+            try { cart = ApiClient.service.cart(); cartCount = cart?.count ?: 0; cartError = null }
+            catch (_: Exception) { cartError = "دریافت سبد خرید ممکن نشد. اتصال را بررسی کن." }
+        }
+    }
+
+    fun addToCart(product: Product) {
+        scope.launch {
+            try { cart = ApiClient.service.addCartItem(product.id); cartCount = cart?.count ?: 0; tab = MainTab.CART }
+            catch (_: Exception) { cartError = "افزودن کالا به سبد خرید انجام نشد." }
+        }
+    }
+
+    fun updateCartItem(productId: Int, quantity: Int) {
+        scope.launch {
+            try { cart = ApiClient.service.updateCartItem(productId, com.kharidino.app.api.QuantityPayload(quantity)); cartCount = cart?.count ?: 0; cartError = null }
+            catch (_: Exception) { cartError = "به‌روزرسانی تعداد کالا انجام نشد." }
+        }
+    }
 
     fun loadCatalog(search: String = query, category: Int? = selectedCategory) {
         scope.launch {
@@ -92,7 +141,7 @@ private fun KharidinoApp() {
         }
     }
 
-    LaunchedEffect(Unit) { loadCatalog() }
+    LaunchedEffect(Unit) { loadCatalog(); refreshCart() }
 
     Scaffold(
         containerColor = Canvas,
@@ -110,6 +159,7 @@ private fun KharidinoApp() {
                                 MainTab.HOME -> Icons.Default.Home
                                 MainTab.CATEGORIES -> Icons.Default.Category
                                 MainTab.SEARCH -> Icons.Default.Search
+                                MainTab.CART -> Icons.Default.ShoppingBag
                                 MainTab.ACCOUNT -> Icons.Default.Person
                             }, contentDescription = item.label)
                         },
@@ -121,6 +171,7 @@ private fun KharidinoApp() {
         }
     ) { padding ->
         when (tab) {
+            MainTab.CART -> CartScreen(Modifier.padding(padding), cart, cartError, { refreshCart() }, { id, qty -> updateCartItem(id, qty) }, { id -> updateCartItem(id, 0) })
             MainTab.HOME -> HomeScreen(
                 Modifier.padding(padding), categories, products, loading, error,
                 onSearch = { tab = MainTab.SEARCH },
@@ -128,7 +179,8 @@ private fun KharidinoApp() {
                 onProduct = { selectedProduct = it },
                 onRetry = { loadCatalog() },
                 cartCount = cartCount,
-                onCart = { openPortal(context, "cart") }
+                onCart = { tab = MainTab.CART; refreshCart() },
+                onScan = { startBarcodeScan() }
             )
             MainTab.CATEGORIES -> CategoryScreen(
                 Modifier.padding(padding), categories,
@@ -141,13 +193,17 @@ private fun KharidinoApp() {
                 onProduct = { selectedProduct = it },
                 onRetry = { loadCatalog(search = query, category = null) }
             )
-            MainTab.ACCOUNT -> AccountScreen(Modifier.padding(padding), onOpen = { openPortal(context, "login") })
+            MainTab.ACCOUNT -> AccountScreen(Modifier.padding(padding), onOpen = { route -> openPortal(context, route) })
         }
+    }
+
+    barcodeMessage?.let { message ->
+        AlertDialog(onDismissRequest = { barcodeMessage = null }, title = { Text("نتیجه اسکن بارکد") }, text = { Text(message) }, confirmButton = { TextButton(onClick = { barcodeMessage = null }) { Text("متوجه شدم") } })
     }
 
     selectedProduct?.let { product ->
         ProductDialog(product = product, onDismiss = { selectedProduct = null }, onAdd = {
-            openPortal(context, "product/${product.id}")
+            addToCart(product)
             selectedProduct = null
         })
     }
@@ -161,7 +217,7 @@ private fun openPortal(context: android.content.Context, path: String) {
 private fun HomeScreen(
     modifier: Modifier, categories: List<Category>, products: List<Product>, loading: Boolean,
     error: String?, onSearch: () -> Unit, onCategory: (Int) -> Unit, onProduct: (Product) -> Unit,
-    onRetry: () -> Unit, cartCount: Int, onCart: () -> Unit
+    onRetry: () -> Unit, cartCount: Int, onCart: () -> Unit, onScan: () -> Unit
 ) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 20.dp)) {
         item {
@@ -190,7 +246,7 @@ private fun HomeScreen(
         }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FeatureTile("جست‌وجوی کد", "یافتن کالا با شناسه", Icons.Default.Search, Modifier.weight(1f)) { onSearch() }
+                FeatureTile("اسکن بارکد", "با دوربین گوشی", Icons.Default.QrCodeScanner, Modifier.weight(1f)) { onScan() }
                 FeatureTile("قیمت فروشندگان", "مقایسه در صفحه محصول", Icons.Default.CompareArrows, Modifier.weight(1f)) { onSearch() }
             }
         }
@@ -341,27 +397,132 @@ private fun SearchScreen(modifier: Modifier, query: String, products: List<Produ
 }
 
 @Composable
-private fun AccountScreen(modifier: Modifier, onOpen: () -> Unit) {
-    Column(modifier.fillMaxSize().padding(20.dp)) {
-        Text("حساب کاربری", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-        Spacer(Modifier.height(18.dp))
-        Surface(color = Color(0xFF102A56), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp)) {
-                Icon(Icons.Default.AccountCircle, null, tint = Color.White, modifier = Modifier.size(42.dp))
-                Spacer(Modifier.height(10.dp))
-                Text("خریدینو؛ خرید هوشمند", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("برای سفارش‌ها، فروشندگی و تنظیمات وارد حساب شو.", color = Color(0xFFDCEBFF), fontSize = 12.sp)
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = onOpen, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand), shape = RoundedCornerShape(13.dp)) {
-                    Text("ورود یا ثبت‌نام")
+private fun CartScreen(
+    modifier: Modifier,
+    cart: CartResponse?,
+    error: String?,
+    onRefresh: () -> Unit,
+    onQuantity: (Int, Int) -> Unit,
+    onRemove: (Int) -> Unit
+) {
+    Column(modifier.fillMaxSize().padding(16.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("سبد خرید", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "به‌روزرسانی", tint = Brand) }
+        }
+        error?.let { Text(it, color = Color(0xFFB42318), fontSize = 12.sp) }
+        when {
+            cart == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Brand) }
+            cart.items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.ShoppingBag, null, tint = Muted, modifier = Modifier.size(48.dp))
+                    Text("سبد خرید خالی است", color = Ink, fontWeight = FontWeight.Bold)
+                    Text("از فروشگاه کالا انتخاب کن.", color = Muted, fontSize = 12.sp)
                 }
             }
+            else -> {
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(cart.items.size) { index ->
+                        val item = cart.items[index]
+                        Surface(color = Surface, shape = RoundedCornerShape(15.dp), shadowElevation = 1.dp) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.product.name, color = Ink, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    Text("%,d تومان".format(item.unit_price), color = Brand, fontSize = 12.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(onClick = { onQuantity(item.product.id, item.quantity - 1) }) { Icon(Icons.Default.RemoveCircleOutline, null) }
+                                        Text(item.quantity.toString(), color = Ink)
+                                        IconButton(onClick = { onQuantity(item.product.id, item.quantity + 1) }) { Icon(Icons.Default.AddCircleOutline, null) }
+                                        TextButton(onClick = { onRemove(item.product.id) }) { Text("حذف") }
+                                    }
+                                }
+                                Text("%,d تومان".format(item.subtotal), color = Ink, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+                Divider(Modifier.padding(vertical = 12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("جمع کل", color = Ink, fontWeight = FontWeight.Bold)
+                    Text("%,d تومان".format(cart.total), color = Brand, fontWeight = FontWeight.ExtraBold)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("برای نهایی‌کردن سفارش، اطلاعات ارسال و پرداخت را در مرحله امن ثبت سفارش تکمیل کن.", color = Muted, fontSize = 11.sp)
+            }
         }
-        Spacer(Modifier.height(20.dp))
-        AccountRow("سفارش‌های من", Icons.Default.ReceiptLong, onOpen)
-        AccountRow("علاقه‌مندی‌ها", Icons.Default.Favorite, onOpen)
-        AccountRow("تنظیمات برنامه", Icons.Default.Settings, onOpen)
-        AccountRow("پشتیبانی و راهنما", Icons.Default.SupportAgent, onOpen)
+    }
+}
+
+@Composable
+private fun AccountScreen(modifier: Modifier, onOpen: (String) -> Unit) {
+    var registerMode by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var user by remember { mutableStateOf<com.kharidino.app.api.MobileUser?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        try { user = ApiClient.service.session().user } catch (_: Exception) { }
+    }
+    Column(modifier.fillMaxSize().padding(20.dp)) {
+        Text("حساب کاربری", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(16.dp))
+        if (user == null) {
+            Text(if (registerMode) "ساخت حساب خریدینو" else "ورود به خریدینو", color = Ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            if (registerMode) {
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("نام و نام خانوادگی") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            }
+            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("ایمیل") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("رمز عبور (حداقل ۸ کاراکتر)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    busy = true; message = null
+                    scope.launch {
+                        try {
+                            val payload = com.kharidino.app.api.AuthPayload(email = email.trim(), password = password, name = name.trim().ifBlank { null })
+                            val response = if (registerMode) ApiClient.service.register(payload) else ApiClient.service.login(payload)
+                            user = response.user
+                            message = if (user != null) "ورود با موفقیت انجام شد." else "پاسخ حساب کاربری معتبر نیست."
+                        } catch (e: Exception) {
+                            message = if (e is retrofit2.HttpException && e.code() == 409) "این ایمیل قبلاً ثبت شده است."
+                                else if (e is retrofit2.HttpException && e.code() == 401) "ایمیل یا رمز عبور نادرست است."
+                                else "عملیات انجام نشد؛ اطلاعات و اتصال را بررسی کن."
+                        } finally { busy = false }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(), enabled = !busy && email.isNotBlank() && password.length >= 8
+            ) { Text(if (busy) "لطفاً صبر کن..." else if (registerMode) "ثبت‌نام" else "ورود") }
+            TextButton(onClick = { registerMode = !registerMode; message = null }) {
+                Text(if (registerMode) "حساب دارم؛ ورود" else "حساب ندارم؛ ثبت‌نام")
+            }
+            message?.let { Text(it, color = Muted, fontSize = 12.sp) }
+        } else {
+            Surface(color = Color(0xFF102A56), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp)) {
+                    Icon(Icons.Default.AccountCircle, null, tint = Color.White, modifier = Modifier.size(42.dp))
+                    Text(user!!.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text(user!!.email, color = Color(0xFFDCEBFF), fontSize = 12.sp)
+                    Text("سطح دسترسی: " + when (user!!.role) { "admin" -> "مدیر"; "seller", "merchant" -> "فروشنده"; else -> "کاربر" }, color = Color.White, fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            if (user!!.role == "admin") AccountRow("پنل مدیریت", Icons.Default.AdminPanelSettings) { onOpen("admin") }
+            if (user!!.role == "seller" || user!!.role == "merchant") AccountRow("پنل فروشندگی", Icons.Default.Store) { onOpen("seller/dashboard") }
+            AccountRow("سفارش‌های من", Icons.Default.ReceiptLong) { onOpen("orders") }
+            AccountRow("پشتیبانی و راهنما", Icons.Default.SupportAgent) { onOpen("support") }
+            TextButton(onClick = {
+                busy = true
+                scope.launch {
+                    try { ApiClient.service.logout(); user = null; password = ""; message = "از حساب خارج شدی." }
+                    catch (_: Exception) { message = "خروج انجام نشد؛ دوباره تلاش کن." }
+                    finally { busy = false }
+                }
+            }, enabled = !busy) { Text("خروج از حساب") }
+            message?.let { Text(it, color = Muted, fontSize = 12.sp) }
+        }
     }
 }
 

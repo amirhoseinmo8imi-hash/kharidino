@@ -439,6 +439,8 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
             "brand": row.brand, "description": row.description, "image_url": row.image_url,
             "submitted_by": row.submitted_by,
             "attributes": decode_attributes(getattr(row, "attributes_json", "{}")),
+            "external_url": getattr(row, "external_url", "") or "",
+            "image_attribution": getattr(row, "image_attribution", "") or "",
         } for row in rows]})
 
     @bp.post("/barcode/submissions/<int:submission_id>/approve")

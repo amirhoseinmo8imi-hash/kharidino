@@ -1,6 +1,6 @@
 from flask import Flask
 
-from app import Category, Offer, Product, Store, db
+from app import Category, Offer, Product, ProductBarcode, Store, db
 from mobile_app.api.mobile_api import register_mobile_api
 
 
@@ -15,7 +15,7 @@ def make_app():
     db.init_app(app)
     with app.app_context():
         db.create_all()
-        register_mobile_api(app, db, Product, Category, Store, Offer)
+        register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode)
     return app
 
 
@@ -77,3 +77,68 @@ def test_mobile_product_detail_excludes_unavailable_and_inactive_store_offers():
     offers = response.get_json()["offers"]
     assert len(offers) == 1
     assert offers[0]["price"] == 700
+
+
+
+def test_barcode_lookup_rejects_invalid_check_digit():
+    app = make_app()
+    response = app.test_client().get("/api/mobile/barcode/3017620422004")
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "invalid_barcode"
+
+
+def test_barcode_lookup_returns_existing_kharidino_product():
+    app = make_app()
+    with app.app_context():
+        product = Product(name="Nutella", price=0, active=True)
+        db.session.add(product)
+        db.session.flush()
+        db.session.add(ProductBarcode(code="3017620422003", product_id=product.id,
+                                      status="approved", source="seller",
+                                      product_name="Nutella"))
+        db.session.commit()
+    response = app.test_client().get("/api/mobile/barcode/3017620422003")
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["found"] is True
+    assert data["source"] == "kharidino"
+    assert data["product"]["name"] == "Nutella"
+
+
+def test_barcode_lookup_uses_external_catalog_when_local_product_missing(monkeypatch):
+    from types import SimpleNamespace
+    import mobile_app.api.mobile_api as mobile_api
+
+    app = make_app()
+    def fake_get(url, headers, timeout):
+        assert "3017620422003" in url
+        assert headers["User-Agent"].startswith("Kharidino/")
+        return SimpleNamespace(status_code=200, json=lambda: {
+            "status": 1,
+            "product": {
+                "product_name": "Nutella",
+                "brands": "Ferrero",
+                "quantity": "350 g",
+                "image_front_url": "https://images.example.test/nutella.jpg",
+            },
+        })
+    monkeypatch.setattr(mobile_api.requests, "get", fake_get)
+    response = app.test_client().get("/api/mobile/barcode/3017620422003")
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["found"] is True
+    assert data["name"] == "Nutella"
+    assert data["brand"] == "Ferrero"
+    assert data["image"].endswith("nutella.jpg")
+
+
+def test_barcode_submission_requires_login_and_is_moderated():
+    app = make_app()
+    client = app.test_client()
+    payload = {"barcode": "3017620422003", "name": "Nutella", "brand": "Ferrero"}
+    assert client.post("/api/mobile/barcode/submit", json=payload).status_code == 401
+    with client.session_transaction() as browser_session:
+        browser_session["user_id"] = 999
+    response = client.post("/api/mobile/barcode/submit", json=payload)
+    assert response.status_code == 201
+    assert response.get_json()["status"] == "pending"

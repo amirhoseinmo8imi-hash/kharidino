@@ -36,6 +36,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import com.kharidino.app.api.ApiClient
 import com.kharidino.app.api.Category
+import com.kharidino.app.api.CartResponse
 import com.kharidino.app.api.Product
 import com.kharidino.app.api.KHARIDINO_BASE_URL
 import kotlinx.coroutines.launch
@@ -61,7 +62,7 @@ class NativeHomeActivity : ComponentActivity() {
 }
 
 private enum class MainTab(val label: String) {
-    HOME("خانه"), CATEGORIES("دسته‌ها"), SEARCH("جست‌وجو"), ACCOUNT("حساب")
+    HOME("خانه"), CATEGORIES("دسته‌ها"), SEARCH("جست‌وجو"), CART("سبد"), ACCOUNT("حساب")
 }
 
 @Composable
@@ -75,6 +76,8 @@ private fun KharidinoApp() {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var cartCount by remember { mutableIntStateOf(0) }
+    var cart by remember { mutableStateOf<CartResponse?>(null) }
+    var cartError by remember { mutableStateOf<String?>(null) }
     var barcodeMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -102,6 +105,27 @@ private fun KharidinoApp() {
             .addOnFailureListener { barcodeMessage = "اسکن بارکد انجام نشد. سرویس اسکن گوگل را بررسی کن." }
     }
 
+    fun refreshCart() {
+        scope.launch {
+            try { cart = ApiClient.service.cart(); cartCount = cart?.count ?: 0; cartError = null }
+            catch (_: Exception) { cartError = "دریافت سبد خرید ممکن نشد. اتصال را بررسی کن." }
+        }
+    }
+
+    fun addToCart(product: Product) {
+        scope.launch {
+            try { cart = ApiClient.service.addCartItem(product.id); cartCount = cart?.count ?: 0; tab = MainTab.CART }
+            catch (_: Exception) { cartError = "افزودن کالا به سبد خرید انجام نشد." }
+        }
+    }
+
+    fun updateCartItem(productId: Int, quantity: Int) {
+        scope.launch {
+            try { cart = ApiClient.service.updateCartItem(productId, com.kharidino.app.api.QuantityPayload(quantity)); cartCount = cart?.count ?: 0; cartError = null }
+            catch (_: Exception) { cartError = "به‌روزرسانی تعداد کالا انجام نشد." }
+        }
+    }
+
     fun loadCatalog(search: String = query, category: Int? = selectedCategory) {
         scope.launch {
             loading = true
@@ -117,7 +141,7 @@ private fun KharidinoApp() {
         }
     }
 
-    LaunchedEffect(Unit) { loadCatalog() }
+    LaunchedEffect(Unit) { loadCatalog(); refreshCart() }
 
     Scaffold(
         containerColor = Canvas,
@@ -135,6 +159,7 @@ private fun KharidinoApp() {
                                 MainTab.HOME -> Icons.Default.Home
                                 MainTab.CATEGORIES -> Icons.Default.Category
                                 MainTab.SEARCH -> Icons.Default.Search
+                                MainTab.CART -> Icons.Default.ShoppingBag
                                 MainTab.ACCOUNT -> Icons.Default.Person
                             }, contentDescription = item.label)
                         },
@@ -146,6 +171,7 @@ private fun KharidinoApp() {
         }
     ) { padding ->
         when (tab) {
+            MainTab.CART -> CartScreen(Modifier.padding(padding), cart, cartError, { refreshCart() }, { id, qty -> updateCartItem(id, qty) }, { id -> updateCartItem(id, 0) })
             MainTab.HOME -> HomeScreen(
                 Modifier.padding(padding), categories, products, loading, error,
                 onSearch = { tab = MainTab.SEARCH },
@@ -153,7 +179,7 @@ private fun KharidinoApp() {
                 onProduct = { selectedProduct = it },
                 onRetry = { loadCatalog() },
                 cartCount = cartCount,
-                onCart = { openPortal(context, "cart") },
+                onCart = { tab = MainTab.CART; refreshCart() },
                 onScan = { startBarcodeScan() }
             )
             MainTab.CATEGORIES -> CategoryScreen(

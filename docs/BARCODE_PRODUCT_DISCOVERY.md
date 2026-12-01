@@ -44,3 +44,7 @@ The current implementation uses keyless public endpoints and does not require Go
 The barcode metadata schema stores external URL, image attribution and JSON attributes. Existing installations are upgraded lazily on the first barcode API request by adding missing columns; no existing product or offer rows are deleted. The scanner displays returned attributes, and the admin review queue shows source links and metadata.
 
 No public catalogue guarantees every barcode will match. For unknown products Kharidino offers manual entry, seller submission and administrator approval rather than inventing product details. All providers remain optional fallbacks behind the lookup function.
+
+## Cache behaviour
+
+Successful external matches and not-found results are cached in the barcode table. Not-found results are rechecked after six hours. Seller submissions can replace a cached not-found record and enter the normal administrator moderation queue. This reduces repeated requests for unknown barcodes while keeping newly contributed records eligible for review.

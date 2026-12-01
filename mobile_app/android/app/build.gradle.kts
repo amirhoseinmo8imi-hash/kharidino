@@ -93,8 +93,8 @@ android {
         applicationId = "com.kharidino.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.0.4"
+        versionCode = 7
+        versionName = "1.1.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }

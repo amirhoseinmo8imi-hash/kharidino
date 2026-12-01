@@ -397,6 +397,63 @@ private fun SearchScreen(modifier: Modifier, query: String, products: List<Produ
 }
 
 @Composable
+private fun CartScreen(
+    modifier: Modifier,
+    cart: CartResponse?,
+    error: String?,
+    onRefresh: () -> Unit,
+    onQuantity: (Int, Int) -> Unit,
+    onRemove: (Int) -> Unit
+) {
+    Column(modifier.fillMaxSize().padding(16.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("سبد خرید", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "به‌روزرسانی", tint = Brand) }
+        }
+        error?.let { Text(it, color = Color(0xFFB42318), fontSize = 12.sp) }
+        when {
+            cart == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Brand) }
+            cart.items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.ShoppingBag, null, tint = Muted, modifier = Modifier.size(48.dp))
+                    Text("سبد خرید خالی است", color = Ink, fontWeight = FontWeight.Bold)
+                    Text("از فروشگاه کالا انتخاب کن.", color = Muted, fontSize = 12.sp)
+                }
+            }
+            else -> {
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(cart.items.size) { index ->
+                        val item = cart.items[index]
+                        Surface(color = Surface, shape = RoundedCornerShape(15.dp), shadowElevation = 1.dp) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.product.name, color = Ink, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    Text("%,d تومان".format(item.unit_price), color = Brand, fontSize = 12.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(onClick = { onQuantity(item.product.id, item.quantity - 1) }) { Icon(Icons.Default.RemoveCircleOutline, null) }
+                                        Text(item.quantity.toString(), color = Ink)
+                                        IconButton(onClick = { onQuantity(item.product.id, item.quantity + 1) }) { Icon(Icons.Default.AddCircleOutline, null) }
+                                        TextButton(onClick = { onRemove(item.product.id) }) { Text("حذف") }
+                                    }
+                                }
+                                Text("%,d تومان".format(item.subtotal), color = Ink, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+                Divider(Modifier.padding(vertical = 12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("جمع کل", color = Ink, fontWeight = FontWeight.Bold)
+                    Text("%,d تومان".format(cart.total), color = Brand, fontWeight = FontWeight.ExtraBold)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("برای نهایی‌کردن سفارش، اطلاعات ارسال و پرداخت را در مرحله امن ثبت سفارش تکمیل کن.", color = Muted, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
 private fun AccountScreen(modifier: Modifier, onOpen: () -> Unit) {
     Column(modifier.fillMaxSize().padding(20.dp)) {
         Text("حساب کاربری", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)

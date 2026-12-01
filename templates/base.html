@@ -81,6 +81,7 @@
     <div class="km-user-actions">
       {% if current_user %}
       <a class="km-action km-action--messages" href="{{ url_for('my_vehicle_chats') }}"><i class="fa-regular fa-comments"></i><span>چت‌ها</span><b class="km-message-badge" data-vehicle-unread hidden>0</b></a>
+      <a class="km-action km-action--notifications" href="{{ url_for('notifications_page') }}" aria-label="مرکز اعلان‌ها" title="مرکز اعلان‌ها"><i class="fa-regular fa-bell"></i><span>اعلان‌ها</span><b class="kh-notification-badge" data-notification-unread hidden>0</b></a>
       <div class="km-account-menu">
         <button type="button" class="km-action km-account-trigger" aria-haspopup="true" aria-expanded="false"><i class="fa-regular fa-user"></i><span>حساب من</span><i class="fa-solid fa-chevron-down km-account-chevron"></i></button>
         <div class="km-account-dropdown">
@@ -284,4 +285,5 @@ if(sameOrigin && !headers.has('X-CSRF-Token'))headers.set('X-CSRF-Token',token);
 </script>
 <script src="{{ url_for('static', filename='js/kharidino-display-preferences.js', v='2026-11-30-1') }}" defer></script>
 <script src="{{ url_for('static', filename='js/kharidino-settings-centre.js', v='2026-12-01-1') }}" defer></script>
+<script src="{{ url_for('static', filename='js/kharidino-notification-centre.js', v='2026-12-01-1') }}" defer></script>
 </body></html>

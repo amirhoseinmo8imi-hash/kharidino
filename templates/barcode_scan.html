@@ -74,7 +74,7 @@
    if(!navigator.mediaDevices?.getUserMedia){say("دسترسی دوربین در این مرورگر در دسترس نیست.");return;}
    try{
      const formats=await BarcodeDetector.getSupportedFormats();
-     const wanted=["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","codabar"];
+     const wanted=["ean_13","ean_8","upc_a","itf"];
      detector=new BarcodeDetector({formats:wanted.filter(f=>formats.includes(f))});
      if(!wanted.some(f=>formats.includes(f))){say("فرمت بارکد در این دستگاه پشتیبانی نمی‌شود.");return;}
      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});

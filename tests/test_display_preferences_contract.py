@@ -13,7 +13,8 @@ def test_display_preferences_are_loaded_globally_and_available_on_mobile():
     assert "kharidino-display-preferences.js" in base
     assert 'id="kh-preferences-panel"' in base
     assert 'data-preferences-open' in base
-    assert 'class="mobile-nav-item kh-mobile-preferences"' in base
+    assert 'class="mobile-bottom-nav kh-app-bottom-nav"' in base
+    assert 'data-preferences-open' in base
 
 
 def test_display_preferences_cover_theme_typography_scale_and_accessibility():
@@ -88,3 +89,24 @@ def test_authentication_backend_bounds_user_input():
     assert "8 <= len(password) <= 128" in register
     assert "len(name) > 120" in register
     assert "len(password) > 128" in login
+
+
+def test_settings_centre_exposes_language_storage_and_chat_preferences():
+    base = read("templates/base.html")
+    script = read("static/js/kharidino-settings-centre.js")
+    css = read("static/css/kharidino-settings-centre.css")
+    for marker in ("data-pref-language", "data-storage-value", "data-storage-clear",
+                   "data-chat-enter", "data-chat-notify", "data-chat-sound", "data-chat-compact"):
+        assert marker in base
+    for marker in ("kharidino-language", "navigator.storage.estimate", "caches.keys",
+                   "enterToSend", "Notification.requestPermission", "kh-chat-compact"):
+        assert marker in script
+    assert "kh-app-bottom-nav" in css
+    assert "kh-modern-dark" in css
+
+
+def test_mobile_navigation_uses_real_store_routes_and_search_focus():
+    base = read("templates/base.html")
+    assert "url_for('catalog_products')" in base
+    assert "url_for('cart')" in base
+    assert "data-focus-search" in base

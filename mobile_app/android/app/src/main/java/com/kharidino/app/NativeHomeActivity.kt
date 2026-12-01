@@ -193,7 +193,7 @@ private fun KharidinoApp() {
                 onProduct = { selectedProduct = it },
                 onRetry = { loadCatalog(search = query, category = null) }
             )
-            MainTab.ACCOUNT -> AccountScreen(Modifier.padding(padding), onOpen = { openPortal(context, "login") })
+            MainTab.ACCOUNT -> AccountScreen(Modifier.padding(padding), onOpen = { route -> openPortal(context, route) })
         }
     }
 
@@ -454,7 +454,7 @@ private fun CartScreen(
 }
 
 @Composable
-private fun AccountScreen(modifier: Modifier, onOpen: () -> Unit) {
+private fun AccountScreen(modifier: Modifier, onOpen: (String) -> Unit) {
     var registerMode by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -509,10 +509,10 @@ private fun AccountScreen(modifier: Modifier, onOpen: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(14.dp))
-            if (user!!.role == "admin") AccountRow("پنل مدیریت", Icons.Default.AdminPanelSettings, onOpen)
-            if (user!!.role == "seller" || user!!.role == "merchant") AccountRow("پنل فروشندگی", Icons.Default.Store, onOpen)
-            AccountRow("سفارش‌های من", Icons.Default.ReceiptLong, onOpen)
-            AccountRow("پشتیبانی و راهنما", Icons.Default.SupportAgent, onOpen)
+            if (user!!.role == "admin") AccountRow("پنل مدیریت", Icons.Default.AdminPanelSettings) { onOpen("admin") }
+            if (user!!.role == "seller" || user!!.role == "merchant") AccountRow("پنل فروشندگی", Icons.Default.Store) { onOpen("seller/dashboard") }
+            AccountRow("سفارش‌های من", Icons.Default.ReceiptLong) { onOpen("orders") }
+            AccountRow("پشتیبانی و راهنما", Icons.Default.SupportAgent) { onOpen("support") }
             TextButton(onClick = {
                 busy = true
                 scope.launch {

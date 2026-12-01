@@ -22,7 +22,9 @@
    d.items.forEach(item=>{
     const card=document.createElement("article");card.style.cssText="display:grid;grid-template-columns:100px minmax(0,1fr);gap:14px;padding:15px;border:1px solid #e5e7eb;border-radius:16px;background:#fff";
     const image=item.image_url?'<img src="'+esc(item.image_url.startsWith("http")?item.image_url:"/static/"+item.image_url)+'" alt="" style="width:100px;height:100px;object-fit:contain;border-radius:12px;background:#f8fafc">':'<div style="width:100px;height:100px;display:grid;place-items:center;background:#f3f4f6;border-radius:12px">بدون عکس</div>';
-    card.innerHTML=image+'<div><h3 style="margin:0 0 7px">'+esc(item.name)+'</h3><p style="margin:4px 0">بارکد: <b dir="ltr">'+esc(item.barcode)+'</b></p><p style="margin:4px 0">'+esc(item.brand)+'</p><p style="margin:4px 0;color:#6b7280">'+esc(item.description)+'</p><button type="button" class="btn btn-primary" data-approve="'+item.id+'">تأیید و افزودن به کاتالوگ</button></div>';
+    const attrs=item.attributes&&typeof item.attributes==="object"?Object.entries(item.attributes).map(([k,v])=>'<p style="margin:3px 0;color:#6b7280;font-size:12px">'+esc(k)+': '+esc(typeof v==="object"?JSON.stringify(v):v)+'</p>').join(""):"";
+    const source=item.external_url?'<p style="margin:4px 0;font-size:12px"><a href="'+esc(item.external_url)+'" target="_blank" rel="noopener">مشاهده منبع اطلاعات</a> · '+esc(item.image_attribution)+'</p>':"";
+    card.innerHTML=image+'<div><h3 style="margin:0 0 7px">'+esc(item.name)+'</h3><p style="margin:4px 0">بارکد: <b dir="ltr">'+esc(item.barcode)+'</b></p><p style="margin:4px 0">'+esc(item.brand)+'</p><p style="margin:4px 0;color:#6b7280">'+esc(item.description)+'</p>'+attrs+source+'<button type="button" class="btn btn-primary" data-approve="'+item.id+'">تأیید و افزودن به کاتالوگ</button></div>';
     list.append(card);
    });
   }catch(e){status.textContent="دریافت درخواست‌ها انجام نشد: "+e.message;}

@@ -67,18 +67,12 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
             encoded = "{}"
         if len(encoded.encode("utf-8")) <= max_bytes:
             return encoded
-        # Keep a valid, bounded JSON object and make truncation explicit.
-        preview = encoded.encode("utf-8")[:max_bytes - 128].decode("utf-8", errors="ignore")
-        while preview:
-            try:
-                json.loads(preview)
-                break
-            except ValueError:
-                preview = preview[:-1]
+        preview = encoded
         compact = json.dumps({"truncated": True, "preview": preview}, ensure_ascii=False)
-        if len(compact.encode("utf-8")) <= max_bytes:
-            return compact
-        return json.dumps({"truncated": True}, ensure_ascii=False)
+        while len(compact.encode("utf-8")) > max_bytes and preview:
+            preview = preview[:max(1, len(preview) - 256)]
+            compact = json.dumps({"truncated": True, "preview": preview}, ensure_ascii=False)
+        return compact if len(compact.encode("utf-8")) <= max_bytes else '{"truncated":true}'
 
     def decode_attributes(raw):
         try:

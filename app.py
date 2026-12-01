@@ -449,7 +449,7 @@ class UserNotification(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
     read_at = db.Column(db.DateTime, nullable=True)
 
-    recipient = db.relationship("User", backref=db.backref("notifications", lazy=True, cascade="all, delete-orphan"))
+    recipient = db.relationship("User", backref=db.backref("user_notifications", lazy=True, cascade="all, delete-orphan"))
     __table_args__ = (
         db.UniqueConstraint("recipient_id", "dedupe_key", name="uq_user_notification_dedupe"),
     )

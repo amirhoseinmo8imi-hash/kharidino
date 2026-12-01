@@ -455,26 +455,74 @@ private fun CartScreen(
 
 @Composable
 private fun AccountScreen(modifier: Modifier, onOpen: () -> Unit) {
+    var registerMode by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var user by remember { mutableStateOf<com.kharidino.app.api.MobileUser?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        try { user = ApiClient.service.session().user } catch (_: Exception) { }
+    }
     Column(modifier.fillMaxSize().padding(20.dp)) {
         Text("حساب کاربری", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-        Spacer(Modifier.height(18.dp))
-        Surface(color = Color(0xFF102A56), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp)) {
-                Icon(Icons.Default.AccountCircle, null, tint = Color.White, modifier = Modifier.size(42.dp))
-                Spacer(Modifier.height(10.dp))
-                Text("خریدینو؛ خرید هوشمند", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("برای سفارش‌ها، فروشندگی و تنظیمات وارد حساب شو.", color = Color(0xFFDCEBFF), fontSize = 12.sp)
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = onOpen, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand), shape = RoundedCornerShape(13.dp)) {
-                    Text("ورود یا ثبت‌نام")
+        Spacer(Modifier.height(16.dp))
+        if (user == null) {
+            Text(if (registerMode) "ساخت حساب خریدینو" else "ورود به خریدینو", color = Ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            if (registerMode) {
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("نام و نام خانوادگی") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            }
+            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("ایمیل") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("رمز عبور (حداقل ۸ کاراکتر)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    busy = true; message = null
+                    scope.launch {
+                        try {
+                            val payload = com.kharidino.app.api.AuthPayload(email = email.trim(), password = password, name = name.trim().ifBlank { null })
+                            val response = if (registerMode) ApiClient.service.register(payload) else ApiClient.service.login(payload)
+                            user = response.user
+                            message = if (user != null) "ورود با موفقیت انجام شد." else "پاسخ حساب کاربری معتبر نیست."
+                        } catch (e: Exception) {
+                            message = if (e is retrofit2.HttpException && e.code() == 409) "این ایمیل قبلاً ثبت شده است."
+                                else if (e is retrofit2.HttpException && e.code() == 401) "ایمیل یا رمز عبور نادرست است."
+                                else "عملیات انجام نشد؛ اطلاعات و اتصال را بررسی کن."
+                        } finally { busy = false }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(), enabled = !busy && email.isNotBlank() && password.length >= 8
+            ) { Text(if (busy) "لطفاً صبر کن..." else if (registerMode) "ثبت‌نام" else "ورود") }
+            TextButton(onClick = { registerMode = !registerMode; message = null }) {
+                Text(if (registerMode) "حساب دارم؛ ورود" else "حساب ندارم؛ ثبت‌نام")
+            }
+            message?.let { Text(it, color = Muted, fontSize = 12.sp) }
+        } else {
+            Surface(color = Color(0xFF102A56), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp)) {
+                    Icon(Icons.Default.AccountCircle, null, tint = Color.White, modifier = Modifier.size(42.dp))
+                    Text(user!!.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text(user!!.email, color = Color(0xFFDCEBFF), fontSize = 12.sp)
+                    Text("سطح دسترسی: " + when (user!!.role) { "admin" -> "مدیر"; "seller", "merchant" -> "فروشنده"; else -> "کاربر" }, color = Color.White, fontSize = 12.sp)
                 }
             }
+            Spacer(Modifier.height(14.dp))
+            if (user!!.role == "admin") AccountRow("پنل مدیریت", Icons.Default.AdminPanelSettings, onOpen)
+            if (user!!.role == "seller" || user!!.role == "merchant") AccountRow("پنل فروشندگی", Icons.Default.Store, onOpen)
+            AccountRow("سفارش‌های من", Icons.Default.ReceiptLong, onOpen)
+            AccountRow("پشتیبانی و راهنما", Icons.Default.SupportAgent, onOpen)
+            TextButton(onClick = {
+                busy = true
+                scope.launch {
+                    try { ApiClient.service.logout(); user = null; password = ""; message = "از حساب خارج شدی." }
+                    catch (_: Exception) { message = "خروج انجام نشد؛ دوباره تلاش کن." }
+                    finally { busy = false }
+                }
+            }, enabled = !busy) { Text("خروج از حساب") }
+            message?.let { Text(it, color = Muted, fontSize = 12.sp) }
         }
-        Spacer(Modifier.height(20.dp))
-        AccountRow("سفارش‌های من", Icons.Default.ReceiptLong, onOpen)
-        AccountRow("علاقه‌مندی‌ها", Icons.Default.Favorite, onOpen)
-        AccountRow("تنظیمات برنامه", Icons.Default.Settings, onOpen)
-        AccountRow("پشتیبانی و راهنما", Icons.Default.SupportAgent, onOpen)
     }
 }
 

@@ -190,8 +190,8 @@ private fun HomeScreen(
         }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FeatureTile("اسکن بارکد", "پیدا کردن سریع کالا", Icons.Default.QrCodeScanner, Modifier.weight(1f)) { onSearch() }
-                FeatureTile("مقایسه قیمت", "بهترین پیشنهادها", Icons.Default.CompareArrows, Modifier.weight(1f)) { onSearch() }
+                FeatureTile("جست‌وجوی کد", "یافتن کالا با شناسه", Icons.Default.Search, Modifier.weight(1f)) { onSearch() }
+                FeatureTile("قیمت فروشندگان", "مقایسه در صفحه محصول", Icons.Default.CompareArrows, Modifier.weight(1f)) { onSearch() }
             }
         }
         item {

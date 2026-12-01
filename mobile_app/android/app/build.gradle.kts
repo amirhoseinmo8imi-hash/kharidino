@@ -172,4 +172,6 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    // Google Play services barcode scanner UI; camera processing stays on-device.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }

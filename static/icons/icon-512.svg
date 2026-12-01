@@ -1,9 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="خریدینو">
-  <rect width="512" height="512" rx="112" fill="#070B18"/>
-  <circle cx="256" cy="256" r="181.76" fill="#6C5CE7"/>
-  <circle cx="256" cy="256" r="145.92" fill="#8D82FF" opacity=".5"/>
-  <path d="M148.48 174.08h28.16l30.72 158.72h148.48l38.4-112.64H179.2" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="232.96" cy="368.64" r="16.384" fill="#fff"/>
-  <circle cx="325.12" cy="368.64" r="16.384" fill="#fff"/>
-  <path d="M389.12 81.92l11.264 30.72l30.72 11.264l-30.72 11.264l-11.264 30.72l-11.264-30.72l-30.72-11.264l30.72-11.264z" fill="#37C9D6"/>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4c9a"/><stop offset=".48" stop-color="#f20b62"/><stop offset="1" stop-color="#a80045"/></linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".48"/><stop offset=".38" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#520024" stop-opacity=".28"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff2a6"/><stop offset=".45" stop-color="#ffc13d"/><stop offset="1" stop-color="#db7800"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="9.216" /></filter>
+  </defs>
+  <rect x="17.92" y="17.92" width="476.16" height="476.16" rx="117.76" fill="#07142d"/>
+  <rect x="35.84" y="28.16" width="440.32" height="455.68" rx="107.52" fill="#69002d" opacity=".8"/>
+  <rect x="35.84" y="23.04" width="440.32" height="450.56" rx="107.52" fill="url(#tile)" stroke="#ff9bc5" stroke-width="6.144"/>
+  <path d="M 51.2 128 Q 61.44 35.84 158.72 35.84 H 378.88 Q 450.56 35.84 471.04 102.4 V 215.04 Q 296.96 143.36 51.2 296.96 Z" fill="url(#shine)"/>
+  <path d="M 128 148.48 H 179.2 Q 199.68 148.48 209.92 174.08 L 225.28 204.8" fill="none" stroke="#8c3500" stroke-width="28.16" stroke-linecap="round" stroke-linejoin="round" opacity=".65" filter="url(#shadow)"/>
+  <path d="M 128 138.24 H 179.2 Q 199.68 138.24 209.92 163.84 L 225.28 194.56" fill="none" stroke="url(#gold)" stroke-width="25.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 199.68 194.56 L 230.4 358.4 Q 235.52 378.88 261.12 378.88 H 368.64 Q 394.24 378.88 404.48 353.28 L 435.2 250.88 H 225.28" fill="none" stroke="#75002f" stroke-width="38.4" stroke-linecap="round" stroke-linejoin="round" opacity=".65" filter="url(#shadow)"/>
+  <path d="M 199.68 184.32 L 230.4 348.16 Q 235.52 368.64 261.12 368.64 H 368.64 Q 394.24 368.64 404.48 343.04 L 435.2 240.64 H 225.28" fill="none" stroke="#fffaff" stroke-width="26.624" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 250.88 266.24 H 389.12 M 256 307.2 H 373.76" stroke="#fffaff" stroke-width="13.824" stroke-linecap="round" opacity=".92"/>
+  <circle cx="266.24" cy="414.72" r="28.16" fill="#9d174d" opacity=".7"/>
+  <circle cx="368.64" cy="414.72" r="28.16" fill="#9d174d" opacity=".7"/>
+  <circle cx="266.24" cy="404.48" r="25.6" fill="#fffaff" stroke="#ffd7e8" stroke-width="6.144"/>
+  <circle cx="368.64" cy="404.48" r="25.6" fill="#fffaff" stroke="#ffd7e8" stroke-width="6.144"/>
+  <path d="M 81.92 250.88 H 143.36 M 97.28 302.08 H 158.72" stroke="#ffd9ea" stroke-width="20.48" stroke-linecap="round"/>
+  <path d="M 430.08 81.92 L 442.88 112.64 L 476.16 125.44 L 442.88 138.24 L 430.08 171.52 L 417.28 138.24 L 384 125.44 L 417.28 112.64 Z" fill="url(#gold)" stroke="#fff0b0" stroke-width="4.608"/>
 </svg>

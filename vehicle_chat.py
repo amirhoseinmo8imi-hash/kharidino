@@ -400,6 +400,18 @@ def register_vehicle_chat(app, db, User, login_required):
         message = VehicleChatMessage(chat_id=chat.id, sender_id=user_id, body=body)
         db.session.add(message)
         chat.updated_at = datetime.utcnow()
+        db.session.flush()
+        recipient_id = chat.seller_id if user_id == chat.buyer_id else chat.buyer_id
+        notify = app.extensions.get("kharidino_notify_user")
+        if notify:
+            notify(
+                recipient_id,
+                "chats",
+                "پیام جدید در گفت‌وگوی خودرو",
+                body[:180],
+                url_for("vehicle_chat", ad_id=ad.id, chat_id=chat.id),
+                dedupe_key=f"vehicle-chat-message-{message.id}",
+            )
         db.session.commit()
         if request.headers.get("Accept", "").find("application/json") >= 0:
             return jsonify({

@@ -1,11 +1,17 @@
-from flask import Blueprint, jsonify, request
+import json
+import re
+import uuid
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import requests
+from flask import Blueprint, jsonify, request, session, render_template, abort
 
 
-def register_mobile_api(app, db, Product, Category, Store, Offer):
+def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode=None):
     """Register the mobile API once.
 
-    The API is intentionally read-only here. Authentication can be added later
-    for account/order features without weakening the public catalog endpoints.
+    The API exposes public catalog lookup and authenticated, moderated barcode product submissions.
     """
     if "mobile_api.health" in app.view_functions:
         return app
@@ -15,10 +21,65 @@ def register_mobile_api(app, db, Product, Category, Store, Offer):
     def image_url(product):
         if not product.image:
             return ""
+        if product.image.startswith(("https://", "http://", "/")):
+            return product.image
         return "/static/" + product.image.lstrip("/")
 
     def clean_query(value, max_length=100):
         return (value or "").strip()[:max_length]
+
+    metadata_schema_ready = False
+
+    def ensure_barcode_metadata_schema():
+        """Add metadata columns to existing installations without requiring Alembic."""
+        nonlocal metadata_schema_ready
+        if metadata_schema_ready or ProductBarcode is None:
+            return True
+        try:
+            from sqlalchemy import inspect
+            inspector = inspect(db.engine)
+            if "product_barcode" not in inspector.get_table_names():
+                return False
+            existing_columns = {column["name"] for column in inspector.get_columns("product_barcode")}
+            migrations = {
+                "external_url": "ALTER TABLE product_barcode ADD COLUMN external_url VARCHAR(900) NOT NULL DEFAULT ''",
+                "image_attribution": "ALTER TABLE product_barcode ADD COLUMN image_attribution VARCHAR(200) NOT NULL DEFAULT ''",
+                "category_name": "ALTER TABLE product_barcode ADD COLUMN category_name VARCHAR(300) NOT NULL DEFAULT ''",
+                "attributes_json": "ALTER TABLE product_barcode ADD COLUMN attributes_json TEXT NOT NULL DEFAULT '{}'",
+            }
+            with db.engine.begin() as connection:
+                for column_name, statement in migrations.items():
+                    if column_name not in existing_columns:
+                        connection.exec_driver_sql(statement)
+            metadata_schema_ready = True
+            return True
+        except Exception:
+            app.logger.exception("Could not upgrade barcode metadata schema")
+            return False
+
+    def safe_attributes_json(value, max_bytes=50000):
+        """Serialize metadata without ever storing a truncated, invalid JSON document."""
+        if not isinstance(value, (dict, list)):
+            value = {}
+        try:
+            encoded = json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str)
+        except (TypeError, ValueError, OverflowError):
+            encoded = "{}"
+        if len(encoded.encode("utf-8")) <= max_bytes:
+            return encoded
+        preview = encoded
+        compact = json.dumps({"truncated": True, "preview": preview}, ensure_ascii=False)
+        while len(compact.encode("utf-8")) > max_bytes and preview:
+            preview = preview[:max(1, len(preview) - 256)]
+            compact = json.dumps({"truncated": True, "preview": preview}, ensure_ascii=False)
+        return compact if len(compact.encode("utf-8")) <= max_bytes else '{"truncated":true}'
+
+    def decode_attributes(raw):
+        try:
+            value = json.loads(raw or "{}")
+            return value if isinstance(value, (dict, list)) else {}
+        except (TypeError, ValueError):
+            return {}
 
     def product_json(product, include_offers=False):
         data = {
@@ -32,22 +93,415 @@ def register_mobile_api(app, db, Product, Category, Store, Offer):
         }
         if include_offers:
             offers = []
-            for offer in Offer.query.filter_by(
-                product_id=product.id, in_stock=True
-            ).filter(Offer.price > 0).order_by(Offer.price.asc(), Offer.id.asc()).all():
-                store = db.session.get(Store, offer.store_id)
-                if not store or not store.active:
-                    continue
+            rows = (
+                db.session.query(Offer, Store)
+                .join(Store, Offer.store_id == Store.id)
+                .filter(
+                    Offer.product_id == product.id,
+                    Offer.in_stock.is_(True),
+                    Offer.price > 0,
+                    Store.active.is_(True),
+                )
+                .order_by(Offer.price.asc(), Offer.id.asc())
+                .all()
+            )
+            for offer, store in rows:
                 offers.append({
                     "id": offer.id,
-                    "store_id": offer.store_id,
+                    "store_id": store.id,
                     "store": store.name,
                     "price": offer.price,
                     "url": offer.url or "",
                     "in_stock": bool(offer.in_stock),
                 })
             data["offers"] = offers
+            barcode_rows = getattr(product, "barcode_records", []) or []
+            approved = next((row for row in barcode_rows if row.status == "approved"), None)
+            if approved:
+                data["barcode"] = approved.code
+                data["brand"] = approved.brand or ""
+                data["attributes"] = decode_attributes(getattr(approved, "attributes_json", "{}"))
+                data["external_url"] = getattr(approved, "external_url", "") or ""
+                data["image_attribution"] = getattr(approved, "image_attribution", "") or ""
+                data["category"] = getattr(approved, "category_name", "") or ""
         return data
+
+    def _gtin_checksum_valid(code):
+        digits = [int(ch) for ch in code]
+        check = digits.pop()
+        total = sum(value * (3 if (len(digits) - index) % 2 else 1)
+                    for index, value in enumerate(digits))
+        return check == (10 - total % 10) % 10
+
+    def normalize_barcode(raw):
+        # Normalize separators and expand UPC-E to a canonical UPC-A identity.
+        code = re.sub(r"[\s-]", "", str(raw or ""))
+        if not code.isdigit():
+            return None
+        if len(code) == 8 and code[0] in "01":
+            ns, a, b, c, d, e, f, check = code
+            if f in "012":
+                upca = ns + a + b + f + "0000" + c + d + e + check
+            elif f == "3":
+                upca = ns + a + b + c + "00000" + d + e + check
+            elif f == "4":
+                upca = ns + a + b + c + d + "00000" + e + check
+            else:
+                upca = ns + a + b + c + d + e + "0000" + f + check
+            return upca if _gtin_checksum_valid(upca) else None
+        if len(code) not in {8, 12, 13, 14}:
+            return None
+        return code if _gtin_checksum_valid(code) else None
+
+    def external_barcode_lookup(code):
+        # Free public sources are queried in category-aware order. No provider
+        # is treated as a complete global product registry.
+        # ISBN-13 books: Google Books and Open Library are public, keyless sources.
+        if code.startswith(("978", "979")) and len(code) == 13:
+            try:
+                response = requests.get(
+                    "https://www.googleapis.com/books/v1/volumes",
+                    params={"q": "isbn:" + code, "maxResults": 1},
+                    timeout=(2.5, 5),
+                    headers={"User-Agent": "Kharidino/1.1"},
+                )
+                if response.status_code == 200:
+                    books = response.json().get("items") or []
+                    if books:
+                        info = books[0].get("volumeInfo") or {}
+                        name = (info.get("title") or "").strip()
+                        if name:
+                            image_links = info.get("imageLinks") or {}
+                            image = image_links.get("thumbnail") or image_links.get("smallThumbnail") or ""
+                            return {
+                                "found": True, "source": "google_books", "barcode": code,
+                                "name": name[:200],
+                                "brand": (", ".join(info.get("authors") or []))[:160],
+                                "description": (info.get("description") or "")[:1200],
+                                "image": image.replace("http://", "https://", 1),
+                                "image_attribution": "Google Books",
+                                "category": ", ".join(info.get("categories") or [])[:300],
+                                "quantity": str(info.get("pageCount") or "")[:100],
+                                "external_url": info.get("infoLink") or ("https://books.google.com/books?vid=ISBN" + code),
+                                "attributes": {
+                                    "authors": info.get("authors") or [],
+                                    "publisher": info.get("publisher") or "",
+                                    "published_date": info.get("publishedDate") or "",
+                                    "page_count": info.get("pageCount"),
+                                    "language": info.get("language") or "",
+                                    "isbn": code,
+                                },
+                            }
+            except (requests.RequestException, ValueError, TypeError):
+                pass
+            try:
+                response = requests.get(
+                    "https://openlibrary.org/api/books",
+                    params={"bibkeys": "ISBN:" + code, "format": "json", "jscmd": "data"},
+                    timeout=(2.5, 5),
+                    headers={"User-Agent": "Kharidino/1.1 (barcode product lookup)"},
+                )
+                if response.status_code == 200:
+                    book = response.json().get("ISBN:" + code) or {}
+                    name = (book.get("title") or "").strip()
+                    if name:
+                        cover = book.get("cover") or {}
+                        authors = [a.get("name", "") for a in book.get("authors") or []]
+                        return {
+                            "found": True, "source": "open_library", "barcode": code,
+                            "name": name[:200], "brand": ", ".join(authors)[:160],
+                            "description": "", "image": cover.get("large") or cover.get("medium") or cover.get("small") or "",
+                            "image_attribution": "Open Library",
+                            "category": ", ".join(book.get("subjects") or [])[:300],
+                            "quantity": str(book.get("number_of_pages") or "")[:100],
+                            "external_url": book.get("url") or ("https://openlibrary.org/isbn/" + code),
+                            "attributes": {
+                                "authors": authors, "publisher": ", ".join(p.get("name", "") for p in book.get("publishers") or []),
+                                "published_date": book.get("publish_date") or "", "page_count": book.get("number_of_pages"),
+                                "isbn": code,
+                            },
+                        }
+            except (requests.RequestException, ValueError, TypeError):
+                pass
+
+        providers = (
+            ("open_food_facts", "https://world.openfoodfacts.org/api/v3/product/{code}"),
+            ("open_products_facts", "https://world.openproductsfacts.org/api/v2/product/{code}.json"),
+            ("open_beauty_facts", "https://world.openbeautyfacts.org/api/v2/product/{code}.json"),
+            ("open_pet_food_facts", "https://world.openpetfoodfacts.org/api/v2/product/{code}.json"),
+        )
+        headers = {"User-Agent": "Kharidino/1.1 (https://github.com/amirhoseinmo8imi-hash/kharidino; barcode-lookup)"}
+        for source, endpoint in providers:
+            try:
+                response = requests.get(endpoint.format(code=code), headers=headers, timeout=(2.5, 5))
+                if response.status_code != 200:
+                    continue
+                payload = response.json()
+                item = payload.get("product") if isinstance(payload, dict) else None
+                if not isinstance(item, dict) or payload.get("status") not in {1, "success", "success_with_warnings"}:
+                    continue
+                name = (item.get("product_name_fa") or item.get("product_name") or item.get("product_name_en") or "").strip()
+                image = (item.get("image_front_url") or item.get("image_url") or "").strip()
+                if not name:
+                    continue
+                return {
+                    "found": True,
+                    "source": source,
+                    "barcode": code,
+                    "name": name[:200],
+                    "brand": (item.get("brands") or "")[:160],
+                    "description": (item.get("generic_name_fa") or item.get("generic_name") or item.get("quantity") or "")[:1200],
+                    "image": image,
+                    "image_attribution": "Open Facts community database",
+                    "category": (item.get("categories") or "")[:300],
+                    "quantity": (item.get("quantity") or "")[:100],
+                    "external_url": "https://world.openfoodfacts.org/product/" + code,
+                    "attributes": {
+                        "manufacturer": item.get("manufacturing_places") or item.get("manufacturing_places_tags") or "",
+                        "origins": item.get("origins") or "",
+                        "countries": item.get("countries") or "",
+                        "packaging": item.get("packaging") or "",
+                        "ingredients": item.get("ingredients_text_fa") or item.get("ingredients_text") or "",
+                        "allergens": item.get("allergens") or "",
+                        "labels": item.get("labels") or "",
+                        "stores": item.get("stores") or "",
+                        "nutriments": item.get("nutriments") or {},
+                        "nutrition_grade": item.get("nutrition_grade_fr") or item.get("nutriscore_grade") or "",
+                    },
+                }
+            except (requests.RequestException, ValueError, TypeError):
+                continue
+        # Broad multi-category public catalogue. It aggregates general retail,
+        # books, music, electronics, home, auto, clothing and other categories.
+        # It is queried only after specialist Open Facts databases so their
+        # richer ingredients/nutrition data is not lost.
+        try:
+            response = requests.get(
+                "https://myproduct.guru/lookup/" + code + ".json",
+                headers={"User-Agent": "Kharidino/1.1 (barcode product discovery)"},
+                timeout=(2.5, 6),
+            )
+            if response.status_code == 200:
+                payload = response.json()
+                if isinstance(payload, dict):
+                    name = (payload.get("name") or payload.get("product_name") or payload.get("title") or "").strip()
+                    if name:
+                        attrs = payload.get("attributes") or payload.get("technical_attributes") or {}
+                        if not isinstance(attrs, (dict, list)):
+                            attrs = {"raw_attributes": str(attrs)[:4000]}
+                        attrs = {
+                            "manufacturer": payload.get("manufacturer") or "",
+                            "certainty": payload.get("certainty"),
+                            "licenses": payload.get("licenses") or [],
+                            "source_detail": payload.get("source") or "ProductGuru",
+                            "attributes": attrs,
+                        }
+                        return {
+                            "found": True,
+                            "source": "productguru",
+                            "barcode": code,
+                            "name": name[:200],
+                            "brand": (payload.get("brand") or "")[:160],
+                            "description": (payload.get("description") or "")[:1200],
+                            "image": (payload.get("image") or payload.get("image_url") or "")[:900],
+                            "image_attribution": (payload.get("image_attribution") or "ProductGuru (image may not be provided)")[:200],
+                            "category": (payload.get("category_name") or payload.get("category") or "")[:300],
+                            "quantity": (payload.get("quantity") or "")[:100],
+                            "external_url": (payload.get("web_url") or ("https://myproduct.guru/p/" + code))[:900],
+                            "attributes": attrs,
+                        }
+        except (requests.RequestException, ValueError, TypeError):
+            pass
+        return {"found": False, "barcode": code}
+
+    @bp.get("/barcode/<code>")
+    def barcode_lookup(code):
+        if ProductBarcode is not None and not ensure_barcode_metadata_schema():
+            return jsonify({"error": "barcode_catalog_unavailable"}), 503
+        normalized = normalize_barcode(code)
+        if not normalized:
+            return jsonify({"found": False, "error": "invalid_barcode", "message": "بارکد معتبر نیست."}), 400
+        if ProductBarcode is not None:
+            local = ProductBarcode.query.filter_by(code=normalized).first()
+            if local and local.status == "approved" and local.product and local.product.active:
+                return jsonify({
+                    "found": True, "source": "kharidino", "barcode": normalized,
+                    "brand": local.brand, "description": local.description,
+                    "attributes": decode_attributes(getattr(local, "attributes_json", "{}")),
+                    "external_url": getattr(local, "external_url", "") or "",
+                    "image_attribution": getattr(local, "image_attribution", "") or "",
+                    "category": getattr(local, "category_name", "") or "",
+                    "product": product_json(local.product, include_offers=True),
+                })
+            if local and local.status == "pending":
+                return jsonify({"found": False, "pending": True, "barcode": normalized,
+                                "message": "این کالا برای بررسی فروشنده ثبت شده است."})
+            if local and local.status == "not_found" and local.created_at and local.created_at >= datetime.utcnow() - timedelta(hours=6):
+                return jsonify({"found": False, "barcode": normalized, "cached": True})
+            if local and local.status == "external":
+                return jsonify({
+                    "found": True, "source": local.source, "barcode": normalized,
+                    "name": local.product_name, "brand": local.brand,
+                    "description": local.description, "image": local.image_url,
+                    "attributes": decode_attributes(getattr(local, "attributes_json", "{}")),
+                    "external_url": getattr(local, "external_url", "") or "",
+                    "image_attribution": getattr(local, "image_attribution", "") or "",
+                    "category": getattr(local, "category_name", "") or "",
+                })
+        result = external_barcode_lookup(normalized)
+        if ProductBarcode is not None:
+            cached = ProductBarcode.query.filter_by(code=normalized).first()
+            cache_status = "external" if result.get("found") else "not_found"
+            if cached and cached.status in {"external", "not_found"}:
+                cached.status = cache_status
+                cached.source = result.get("source", "lookup") or "lookup"
+                cached.product_name = result.get("name", "")
+                cached.brand = result.get("brand", "")
+                cached.description = result.get("description", "")
+                cached.image_url = result.get("image", "")
+                cached.external_url = result.get("external_url", "")[:900]
+                cached.image_attribution = result.get("image_attribution", "")[:200]
+                cached.category_name = result.get("category", "")[:300]
+                cached.attributes_json = safe_attributes_json(result.get("attributes") or {})
+                cached.created_at = datetime.utcnow()
+            elif not cached:
+                cached = ProductBarcode(
+                    code=normalized, status=cache_status, source=result.get("source", "lookup") or "lookup",
+                    product_name=result.get("name", ""), brand=result.get("brand", ""),
+                    description=result.get("description", ""), image_url=result.get("image", ""),
+                    external_url=result.get("external_url", "")[:900],
+                    image_attribution=result.get("image_attribution", "")[:200],
+                    category_name=result.get("category", "")[:300],
+                    attributes_json=json.dumps(result.get("attributes") or {}, ensure_ascii=False)[:50000],
+                )
+                db.session.add(cached)
+            try:
+                db.session.commit()
+            except Exception:
+                # A concurrent request may have cached the same unique GTIN.
+                db.session.rollback()
+                existing_cache = ProductBarcode.query.filter_by(code=normalized).first()
+                if existing_cache:
+                    result["cached"] = True
+        return jsonify(result)
+
+    @bp.post("/barcode/submit")
+    def barcode_submit():
+        if not session.get("user_id"):
+            return jsonify({"error": "authentication_required", "message": "برای ثبت کالا ابتدا وارد حساب شو."}), 401
+        if ProductBarcode is not None and not ensure_barcode_metadata_schema():
+            return jsonify({"error": "barcode_catalog_unavailable"}), 503
+        if ProductBarcode is None:
+            return jsonify({"error": "barcode_catalog_unavailable"}), 503
+        payload = request.get_json(silent=True) or request.form
+        normalized = normalize_barcode(payload.get("barcode") or payload.get("code"))
+        name = clean_query(payload.get("name"), 200)
+        brand = clean_query(payload.get("brand"), 160)
+        description = clean_query(payload.get("description"), 1200)
+        image_url_value = clean_query(payload.get("image_url"), 900)
+        raw_attributes = payload.get("attributes", {})
+        if isinstance(raw_attributes, str):
+            try:
+                raw_attributes = json.loads(raw_attributes)
+            except ValueError:
+                raw_attributes = {}
+        if not isinstance(raw_attributes, (dict, list)):
+            raw_attributes = {}
+        attributes_json = safe_attributes_json(raw_attributes)
+        if not normalized or not name:
+            return jsonify({"error": "barcode_and_name_required", "message": "بارکد معتبر و نام کالا الزامی است."}), 400
+        if image_url_value and not image_url_value.startswith("https://"):
+            return jsonify({"error": "invalid_image_url", "message": "آدرس تصویر باید امن و با https باشد."}), 400
+        image_file = request.files.get("image")
+        if image_file and image_file.filename:
+            raw_image = image_file.read(5 * 1024 * 1024 + 1)
+            if len(raw_image) > 5 * 1024 * 1024:
+                return jsonify({"error": "image_too_large", "message": "حجم تصویر حداکثر ۵ مگابایت است."}), 413
+            try:
+                # imghdr was removed in Python 3.13+. Validate real file signatures.
+                if raw_image.startswith(b"\xff\xd8\xff"):
+                    image_format = "jpeg"
+                elif raw_image.startswith(b"\x89PNG\r\n\x1a\n"):
+                    image_format = "png"
+                elif len(raw_image) >= 12 and raw_image[:4] == b"RIFF" and raw_image[8:12] == b"WEBP":
+                    image_format = "webp"
+                else:
+                    raise ValueError("unsupported image format")
+            except (TypeError, ValueError):
+                return jsonify({"error": "invalid_image", "message": "فقط تصویر معتبر JPG، PNG یا WEBP پذیرفته می‌شود."}), 400
+            extension = {"jpeg": ".jpg", "png": ".png", "webp": ".webp"}[image_format]
+            relative_dir = Path("uploads") / "products" / "barcodes"
+            destination_dir = Path(app.static_folder) / relative_dir
+            destination_dir.mkdir(parents=True, exist_ok=True)
+            filename = uuid.uuid4().hex + extension
+            (destination_dir / filename).write_bytes(raw_image)
+            image_url_value = str(relative_dir / filename).replace(chr(92), "/")
+        existing = ProductBarcode.query.filter_by(code=normalized).first()
+        if existing:
+            if existing.status == "approved" and existing.product:
+                return jsonify({"error": "product_already_exists", "product_id": existing.product_id}), 409
+            if existing.status not in {"external", "not_found"}:
+                return jsonify({"error": "submission_already_exists", "status": existing.status}), 409
+            existing.status = "pending"
+            existing.source = "seller"
+            existing.submitted_by = session["user_id"]
+            existing.product_name = name
+            existing.brand = brand
+            existing.description = description
+            existing.attributes_json = attributes_json
+            if image_url_value:
+                existing.image_url = image_url_value
+            submission = existing
+        else:
+            submission = ProductBarcode(
+                code=normalized, status="pending", source="seller",
+                submitted_by=session["user_id"], product_name=name, brand=brand,
+                description=description, image_url=image_url_value,
+                attributes_json=attributes_json,
+            )
+            db.session.add(submission)
+        db.session.commit()
+        return jsonify({"ok": True, "status": "pending", "barcode": normalized,
+                        "message": "درخواست ثبت کالا برای بررسی مدیر ارسال شد."}), 201
+
+    @bp.get("/barcode/submissions")
+    def barcode_submissions():
+        if ProductBarcode is None:
+            return jsonify({"items": []}), 200
+        user = db.session.get(__import__("app").User, session.get("user_id")) if session.get("user_id") else None
+        if not user or user.role != "admin":
+            return jsonify({"error": "admin_required"}), 403
+        if not ensure_barcode_metadata_schema():
+            return jsonify({"error": "barcode_catalog_unavailable"}), 503
+        rows = ProductBarcode.query.filter_by(status="pending").order_by(ProductBarcode.created_at.asc()).limit(100).all()
+        return jsonify({"items": [{
+            "id": row.id, "barcode": row.code, "name": row.product_name,
+            "brand": row.brand, "description": row.description, "image_url": row.image_url,
+            "submitted_by": row.submitted_by,
+            "attributes": decode_attributes(getattr(row, "attributes_json", "{}")),
+            "external_url": getattr(row, "external_url", "") or "",
+            "image_attribution": getattr(row, "image_attribution", "") or "",
+            "category": getattr(row, "category_name", "") or "",
+        } for row in rows]})
+
+    @bp.post("/barcode/submissions/<int:submission_id>/approve")
+    def barcode_submission_approve(submission_id):
+        if ProductBarcode is None:
+            return jsonify({"error": "barcode_catalog_unavailable"}), 503
+        user = db.session.get(__import__("app").User, session.get("user_id")) if session.get("user_id") else None
+        if not user or user.role != "admin":
+            return jsonify({"error": "admin_required"}), 403
+        if not ensure_barcode_metadata_schema():
+            return jsonify({"error": "barcode_catalog_unavailable"}), 503
+        row = ProductBarcode.query.filter_by(id=submission_id, status="pending").first_or_404()
+        product = Product(name=row.product_name, description=row.description, price=0,
+                          image=row.image_url, active=True)
+        db.session.add(product)
+        db.session.flush()
+        row.product_id = product.id
+        row.status = "approved"
+        db.session.commit()
+        return jsonify({"ok": True, "product_id": product.id, "barcode": row.code}), 201
 
     @bp.get("/health")
     def health():
@@ -156,5 +610,18 @@ def register_mobile_api(app, db, Product, Category, Store, Offer):
         ).order_by(Product.id.desc()).limit(50).all()
         return jsonify({"items": [product_json(p) for p in rows], "total": len(rows)})
 
+    if "barcode_scan_page" not in app.view_functions:
+        app.add_url_rule("/scan", endpoint="barcode_scan_page",
+                         view_func=lambda: render_template("barcode_scan.html"), methods=["GET"])
+
+    def barcode_admin_page():
+        user = db.session.get(__import__("app").User, session.get("user_id")) if session.get("user_id") else None
+        if not user or user.role != "admin":
+            abort(403)
+        return render_template("admin_barcode_submissions.html")
+
+    if "admin_barcode_submissions_page" not in app.view_functions:
+        app.add_url_rule("/admin/barcode-submissions", endpoint="admin_barcode_submissions_page",
+                         view_func=barcode_admin_page, methods=["GET"])
     app.register_blueprint(bp)
     return app

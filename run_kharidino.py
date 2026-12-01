@@ -34,7 +34,7 @@ def _install_bundled_product_images():
     except Exception as exc: print(f"[Kharidino] Product image archive was not installed: {exc}")
 
 _install_bundled_product_images()
-from app import app, db, Product, Category, Store, Offer, User, admin_required, record_price_snapshot
+from app import app, db, Product, ProductBarcode, Category, Store, Offer, User, admin_required, record_price_snapshot
 from kharidino_ai import register as register_ai
 from mobile_app.api.mobile_api import register_mobile_api
 from security_hardening import apply_security
@@ -88,7 +88,7 @@ from inventory_atomicity import apply_inventory_atomicity
 from financial_accounting import apply_financial_accounting
 
 register_ai(app, db, Product, Store, Offer, User, admin_required)
-register_mobile_api(app, db, Product, Category, Store, Offer)
+register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode)
 
 with app.app_context():
     apply_security(app); apply_redirect_hardening(app); apply_catalog_security(app)

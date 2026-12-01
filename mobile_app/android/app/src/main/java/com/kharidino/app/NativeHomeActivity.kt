@@ -203,7 +203,7 @@ private fun KharidinoApp() {
 
     selectedProduct?.let { product ->
         ProductDialog(product = product, onDismiss = { selectedProduct = null }, onAdd = {
-            openPortal(context, "product/${product.id}")
+            addToCart(product)
             selectedProduct = null
         })
     }

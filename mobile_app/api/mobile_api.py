@@ -570,7 +570,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
         name = clean_query(payload.get("name"), 120)
         email = clean_query(payload.get("email"), 254).lower()
         password = str(payload.get("password") or "")
-        if (not name or not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", email)
+        if (not name or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
                 or not 8 <= len(password) <= 128):
             return jsonify({"error": "invalid_registration",
                             "message": "نام، ایمیل معتبر و رمز عبور ۸ تا ۱۲۸ کاراکتری لازم است."}), 400

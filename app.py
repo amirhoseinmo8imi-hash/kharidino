@@ -436,6 +436,44 @@ class User(db.Model):
     )
 
 
+class UserNotification(db.Model):
+    __tablename__ = "user_notification"
+
+    id = db.Column(db.Integer, primary_key=True)
+    recipient_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    category = db.Column(db.String(24), nullable=False, index=True)
+    title = db.Column(db.String(180), nullable=False)
+    body = db.Column(db.String(700), default="", nullable=False)
+    target_url = db.Column(db.String(500), default="", nullable=False)
+    dedupe_key = db.Column(db.String(180), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
+    read_at = db.Column(db.DateTime, nullable=True)
+
+    recipient = db.relationship("User", backref=db.backref("notifications", lazy=True, cascade="all, delete-orphan"))
+    __table_args__ = (
+        db.UniqueConstraint("recipient_id", "dedupe_key", name="uq_user_notification_dedupe"),
+    )
+
+
+class UserNotificationPreference(db.Model):
+    __tablename__ = "user_notification_preference"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), unique=True, nullable=False)
+    orders_enabled = db.Column(db.Boolean, default=True, nullable=False)
+    chats_enabled = db.Column(db.Boolean, default=True, nullable=False)
+    offers_enabled = db.Column(db.Boolean, default=False, nullable=False)
+    price_enabled = db.Column(db.Boolean, default=True, nullable=False)
+    security_enabled = db.Column(db.Boolean, default=True, nullable=False)
+    system_enabled = db.Column(db.Boolean, default=True, nullable=False)
+    quiet_enabled = db.Column(db.Boolean, default=False, nullable=False)
+    quiet_start = db.Column(db.String(5), default="22:00", nullable=False)
+    quiet_end = db.Column(db.String(5), default="08:00", nullable=False)
+    timezone = db.Column(db.String(64), default="Asia/Tehran", nullable=False)
+
+    user = db.relationship("User", backref=db.backref("notification_preference", uselist=False))
+
+
 class AccountEmailChange(db.Model):
     __tablename__ = "account_email_change"
 
@@ -2014,6 +2052,51 @@ def validate_external_url(value):
     if parsed.username or parsed.password:
         raise ValueError("لینک‌های دارای نام کاربری یا رمز عبور مجاز نیستند.")
     return value
+
+
+def get_notification_preference(user_id):
+    preference = UserNotificationPreference.query.filter_by(user_id=user_id).first()
+    if not preference:
+        preference = UserNotificationPreference(user_id=user_id)
+        db.session.add(preference)
+        db.session.flush()
+    return preference
+
+
+def create_user_notification(recipient_id, category, title, body="", target_url="", dedupe_key=None):
+    """Queue an in-app notification for one recipient; callers own the transaction."""
+    allowed = {"orders", "chats", "offers", "price", "security", "system"}
+    if category not in allowed or not db.session.get(User, recipient_id):
+        return None
+    preference = get_notification_preference(recipient_id)
+    enabled_field = {
+        "orders": "orders_enabled",
+        "chats": "chats_enabled",
+        "offers": "offers_enabled",
+        "price": "price_enabled",
+        "security": "security_enabled",
+        "system": "system_enabled",
+    }[category]
+    if not getattr(preference, enabled_field, True):
+        return None
+    safe_target = target_url if isinstance(target_url, str) and target_url.startswith("/") and not target_url.startswith("//") else ""
+    if dedupe_key:
+        existing = UserNotification.query.filter_by(recipient_id=recipient_id, dedupe_key=dedupe_key).first()
+        if existing:
+            return existing
+    item = UserNotification(
+        recipient_id=recipient_id,
+        category=category,
+        title=str(title or "اعلان خریدینو")[:180],
+        body=str(body or "")[:700],
+        target_url=safe_target[:500],
+        dedupe_key=str(dedupe_key)[:180] if dedupe_key else None,
+    )
+    db.session.add(item)
+    return item
+
+
+app.extensions["kharidino_notify_user"] = create_user_notification
 
 
 # =========================================================
@@ -4601,9 +4684,18 @@ def checkout():
             )
 
         # =================================================
-        # ذخیره سفارش
+        # ذخیره سفارش و ثبت اعلان در همان تراکنش
         # =================================================
 
+        db.session.flush()
+        create_user_notification(
+            order.user_id,
+            "orders",
+            "سفارش جدید ثبت شد",
+            f"سفارش شماره {order.id} با موفقیت ثبت شد.",
+            url_for("order_detail", order_id=order.id),
+            dedupe_key=f"order-created-{order.id}",
+        )
         db.session.commit()
 
         # =================================================
@@ -4641,6 +4733,107 @@ def checkout():
         total=total,
         checkout_nonce=checkout_nonce,
     )
+
+
+# =========================================================
+# NOTIFICATION CENTRE
+# =========================================================
+
+@app.get("/notifications")
+@login_required
+def notifications_page():
+    user_id = session["user_id"]
+    preference = get_notification_preference(user_id)
+    items = UserNotification.query.filter_by(recipient_id=user_id).order_by(
+        UserNotification.created_at.desc(), UserNotification.id.desc()
+    ).limit(100).all()
+    unread_count = UserNotification.query.filter_by(recipient_id=user_id, read_at=None).count()
+    return render_template(
+        "notifications.html",
+        notifications=items,
+        notification_preference=preference,
+        notification_unread_count=unread_count,
+    )
+
+
+@app.get("/api/notifications")
+@login_required
+def notifications_api():
+    user_id = session["user_id"]
+    try:
+        limit = min(50, max(1, int(request.args.get("limit", "20"))))
+    except (TypeError, ValueError):
+        limit = 20
+    category = (request.args.get("category") or "").strip()
+    query = UserNotification.query.filter_by(recipient_id=user_id)
+    if category in {"orders", "chats", "offers", "price", "security", "system"}:
+        query = query.filter_by(category=category)
+    items = query.order_by(UserNotification.created_at.desc(), UserNotification.id.desc()).limit(limit).all()
+    unread_count = UserNotification.query.filter_by(recipient_id=user_id, read_at=None).count()
+    return jsonify({
+        "items": [{
+            "id": item.id,
+            "category": item.category,
+            "title": item.title,
+            "body": item.body,
+            "target_url": item.target_url,
+            "created_at": item.created_at.isoformat() if item.created_at else "",
+            "read": item.read_at is not None,
+        } for item in items],
+        "unread_count": unread_count,
+    })
+
+
+@app.post("/api/notifications/<int:notification_id>/read")
+@login_required
+def notification_mark_read(notification_id):
+    item = UserNotification.query.filter_by(
+        id=notification_id, recipient_id=session["user_id"]
+    ).first_or_404()
+    if item.read_at is None:
+        item.read_at = datetime.utcnow()
+        db.session.commit()
+    return jsonify({"ok": True})
+
+
+@app.post("/api/notifications/read-all")
+@login_required
+def notifications_mark_all_read():
+    UserNotification.query.filter_by(
+        recipient_id=session["user_id"], read_at=None
+    ).update({"read_at": datetime.utcnow()}, synchronize_session=False)
+    db.session.commit()
+    return jsonify({"ok": True, "unread_count": 0})
+
+
+@app.post("/api/notification-preferences")
+@login_required
+def notification_preferences_update():
+    preference = get_notification_preference(session["user_id"])
+    payload = request.get_json(silent=True) or request.form
+    fields = {
+        "orders": "orders_enabled",
+        "chats": "chats_enabled",
+        "offers": "offers_enabled",
+        "price": "price_enabled",
+        "security": "security_enabled",
+        "system": "system_enabled",
+    }
+    for key, field in fields.items():
+        if key in payload:
+            value = payload.get(key)
+            setattr(preference, field, value if isinstance(value, bool) else str(value).lower() in {"1", "true", "on", "yes"})
+    if "quiet_enabled" in payload:
+        value = payload.get("quiet_enabled")
+        preference.quiet_enabled = value if isinstance(value, bool) else str(value).lower() in {"1", "true", "on", "yes"}
+    for key in ("quiet_start", "quiet_end"):
+        if key in payload:
+            value = str(payload.get(key) or "").strip()
+            if not re.fullmatch(r"(?:[01]\\d|2[0-3]):[0-5]\\d", value):
+                return jsonify({"ok": False, "error": "ساعت سکوت نامعتبر است."}), 400
+            setattr(preference, key, value)
+    db.session.commit()
+    return jsonify({"ok": True})
 
 
 # =========================================================
@@ -5463,8 +5656,17 @@ def update_order_status(order_id):
 
     if status in allowed:
 
+        previous_status = order.status
         order.status = status
-
+        if previous_status != status:
+            create_user_notification(
+                order.user_id,
+                "orders",
+                "وضعیت سفارش تغییر کرد",
+                f"وضعیت سفارش شماره {order.id} به «{status}» تغییر یافت.",
+                url_for("order_detail", order_id=order.id),
+                dedupe_key=f"order-{order.id}-status-{status}",
+            )
         db.session.commit()
 
         flash(

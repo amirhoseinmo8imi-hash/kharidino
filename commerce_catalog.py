@@ -2,10 +2,17 @@
 
 Security rule: all mutations remain POST-only and rely on Kharidino's global CSRF layer.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import flash, redirect, render_template, request, url_for
 from sqlalchemy import Table, Column, Integer, ForeignKey, func, exists, and_
 from app import app, db, Product, Category, Store, Offer, GamingSubmission, admin_required, validate_external_url
+
+
+def utcnow():
+    """Return naive UTC for legacy database DateTime columns."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 
 product_brand = Table(
     "kharidino_product_brand",
@@ -22,7 +29,7 @@ class Brand(db.Model):
     name = db.Column(db.String(120), unique=True, nullable=False, index=True)
     slug = db.Column(db.String(140), unique=True, nullable=False, index=True)
     active = db.Column(db.Boolean, nullable=False, default=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     products = db.relationship("Product", secondary=product_brand, backref="brands")
 
 
@@ -55,7 +62,7 @@ class Article(db.Model):
     seo_description = db.Column(db.String(320), default="")
     published_at = db.Column(db.DateTime)
     active = db.Column(db.Boolean, nullable=False, default=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     category = db.relationship("ArticleCategory", backref=db.backref("articles", lazy=True))
     products = db.relationship("Product", secondary=article_product, backref="related_articles")
 
@@ -78,7 +85,7 @@ def _slug(value):
 
 
 def _active_banners(position):
-    now = datetime.utcnow()
+    now = utcnow()
     return SiteBanner.query.filter(
         SiteBanner.position == position,
         SiteBanner.active.is_(True),
@@ -383,7 +390,7 @@ def gaming_market_catalog():
 def magazine():
     articles = Article.query.filter(
         Article.active.is_(True),
-        db.or_(Article.published_at.is_(None), Article.published_at <= datetime.utcnow()),
+        db.or_(Article.published_at.is_(None), Article.published_at <= utcnow()),
     ).order_by(Article.published_at.desc().nullslast(), Article.id.desc()).all()
     return render_template("magazine.html", articles=articles)
 
@@ -391,7 +398,7 @@ def magazine():
 @app.get("/magazine/<slug>")
 def magazine_article(slug):
     article = Article.query.filter_by(slug=slug, active=True).first_or_404()
-    if article.published_at and article.published_at > datetime.utcnow():
+    if article.published_at and article.published_at > utcnow():
         return ("Not Found", 404)
     return render_template("magazine_article.html", article=article)
 
@@ -435,7 +442,7 @@ def admin_articles():
             flash("عنوان، شناسه و متن مقاله الزامی و شناسه باید یکتا باشد.", "danger")
             return redirect(url_for("admin_articles"))
         category = db.session.get(ArticleCategory, int(category_id)) if category_id and category_id.isdigit() else None
-        db.session.add(Article(title=title, slug=slug, body=body, excerpt=(request.form.get("excerpt") or "").strip()[:500], category=category, published_at=datetime.utcnow()))
+        db.session.add(Article(title=title, slug=slug, body=body, excerpt=(request.form.get("excerpt") or "").strip()[:500], category=category, published_at=utcnow()))
         db.session.commit()
         flash("مقاله منتشر شد.", "success")
     return render_template("admin_articles.html", articles=Article.query.order_by(Article.id.desc()).all(), categories=categories)

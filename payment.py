@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime
+from datetime import datetime, timezone
 import hmac
 import os
 import secrets
@@ -12,6 +12,11 @@ from dataclasses import dataclass
 
 from flask import abort, flash, redirect, render_template, request, session, url_for
 from sqlalchemy.exc import IntegrityError
+
+def utcnow():
+    """Return naive UTC for legacy database DateTime columns."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
 
 PAYMENT_STATUSES = {"pending", "redirect", "verifying", "paid", "failed", "cancelled", "refunded"}
 
@@ -272,7 +277,7 @@ def apply_payment(app, db, Order, User):
             if not invoice:
                 invoice = Invoice(
                     order_id=order.id,
-                    invoice_number=f"KH-{datetime.utcnow().strftime('%Y%m%d')}-{order.id:06d}",
+                    invoice_number=f"KH-{utcnow().strftime('%Y%m%d')}-{order.id:06d}",
                 )
                 db.session.add(invoice)
 

@@ -5,7 +5,7 @@ import re
 import secrets
 import uuid
 from io import BytesIO
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 from html import escape
 from pathlib import Path
@@ -32,6 +32,11 @@ from dotenv import load_dotenv
 
 # Load local .env before any SMTP/payment configuration is read.
 load_dotenv()
+
+
+def utcnow():
+    """Return naive UTC for legacy database DateTime columns without utcnow()."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 # =========================================================
@@ -243,7 +248,7 @@ class ProductBarcode(db.Model):
     image_attribution = db.Column(db.String(200), nullable=False, default="")
     category_name = db.Column(db.String(300), nullable=False, default="")
     attributes_json = db.Column(db.Text, nullable=False, default="{}")
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
     product = db.relationship("Product", backref=db.backref("barcode_records", lazy=True))
     submitter = db.relationship("User", foreign_keys=[submitted_by])
 
@@ -349,7 +354,7 @@ class CinemaTitle(db.Model):
     rating = db.Column(db.Float)
     featured = db.Column(db.Boolean, default=False, nullable=False)
     status = db.Column(db.String(20), default="draft", nullable=False, index=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
 
 class CinemaProvider(db.Model):
@@ -360,7 +365,7 @@ class CinemaProvider(db.Model):
     website = db.Column(db.String(900), default="")
     integration_type = db.Column(db.String(40), default="manual")
     active = db.Column(db.Boolean, default=False, nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
 
 class CinemaLicense(db.Model):
@@ -430,7 +435,7 @@ class GamingSubmission(db.Model):
     cover_url = db.Column(db.String(700), default="")
     status = db.Column(db.String(30), default="pending", nullable=False)
     moderator_note = db.Column(db.String(500), default="")
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
     user = db.relationship("User", backref=db.backref("gaming_submissions", lazy=True))
 
 
@@ -473,7 +478,7 @@ class UserNotification(db.Model):
     body = db.Column(db.String(700), default="", nullable=False)
     target_url = db.Column(db.String(500), default="", nullable=False)
     dedupe_key = db.Column(db.String(180), nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
     read_at = db.Column(db.DateTime, nullable=True)
 
     recipient = db.relationship("User", backref=db.backref("user_notifications", lazy=True, cascade="all, delete-orphan"))
@@ -510,7 +515,7 @@ class AccountEmailChange(db.Model):
     code_hash = db.Column(db.String(300), nullable=False, default="")
     expires_at = db.Column(db.DateTime, nullable=True)
     sent_at = db.Column(db.DateTime, nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
     user = db.relationship("User", backref=db.backref("email_change_request", uselist=False))
 
@@ -640,7 +645,7 @@ class OrganizationRequest(db.Model):
     invoice_required = db.Column(db.Boolean, default=True)
     message = db.Column(db.Text, default="")
     status = db.Column(db.String(40), default="در انتظار بررسی", nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
 
 class Invoice(db.Model):
@@ -662,7 +667,7 @@ class Invoice(db.Model):
     tax = db.Column(db.Integer, default=0, nullable=False)
     total = db.Column(db.Integer, default=0, nullable=False)
     status = db.Column(db.String(30), default="صادر نشده")
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
     order = db.relationship("Order", backref=db.backref("invoice", uselist=False))
 
 
@@ -722,7 +727,7 @@ class PriceAlert(db.Model):
     product_id = db.Column(db.Integer, db.ForeignKey("product.id"), nullable=False)
     target_price = db.Column(db.Integer, nullable=False)
     active = db.Column(db.Boolean, default=True, nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
     user = db.relationship("User", backref=db.backref("price_alerts", lazy=True, cascade="all, delete-orphan"))
     product = db.relationship("Product", backref=db.backref("price_alerts", lazy=True, cascade="all, delete-orphan"))
@@ -745,7 +750,7 @@ class SellerProfile(db.Model):
     response_time_minutes = db.Column(db.Integer, default=0, nullable=False)
     fulfilled_orders = db.Column(db.Integer, default=0, nullable=False)
     cancellation_rate = db.Column(db.Integer, default=0, nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
     user = db.relationship("User", backref=db.backref("seller_profile", uselist=False))
     store = db.relationship("Store", backref=db.backref("seller_profile", uselist=False))
@@ -760,7 +765,7 @@ class PriceHistory(db.Model):
     store_id = db.Column(db.Integer, db.ForeignKey("store.id"), nullable=False)
     price = db.Column(db.Integer, nullable=False)
     in_stock = db.Column(db.Boolean, default=True, nullable=False)
-    recorded_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    recorded_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
     offer = db.relationship("Offer", backref=db.backref("price_history", lazy=True, cascade="all, delete-orphan"))
     product = db.relationship("Product")
@@ -779,8 +784,8 @@ class ReturnRequest(db.Model):
     evidence = db.Column(db.String(700), default="")
     seller_deadline = db.Column(db.DateTime, nullable=True)
     admin_note = db.Column(db.Text, default="")
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
     order = db.relationship("Order", backref=db.backref("return_requests", lazy=True, cascade="all, delete-orphan"))
     user = db.relationship("User")
@@ -2673,7 +2678,7 @@ def admin_cinema():
             episode = db.session.get(CinemaEpisode, request.form.get("source_episode_id", type=int)) if request.form.get("source_episode_id") else None
             playback_url = (request.form.get("playback_url") or "").strip()[:1800]
             subtitle_url = (request.form.get("subtitle_url") or "").strip()[:1800]
-            now = datetime.utcnow()
+            now = utcnow()
             licence = None
             if title and provider:
                 licence = (
@@ -2822,7 +2827,7 @@ def admin_cinema():
 @app.route("/cinema")
 def cinema():
     """Discover published cinema titles only when a valid display licence exists."""
-    now = datetime.utcnow()
+    now = utcnow()
     q = (request.args.get("q") or "").strip()[:100]
     content_type = (request.args.get("type") or "all").strip()
     if content_type not in {"all", "movie", "series"}:
@@ -2884,7 +2889,7 @@ def cinema_watch_episode(slug, episode_id):
 
 
 def _render_licensed_cinema_player(title, episode):
-    now = datetime.utcnow()
+    now = utcnow()
     licences = (
         CinemaLicense.query
         .join(CinemaProvider, CinemaProvider.id == CinemaLicense.provider_id)
@@ -2924,7 +2929,7 @@ def _render_licensed_cinema_player(title, episode):
 def cinema_title_detail(slug):
     """Expose metadata only while an active provider licence permits display."""
     title = CinemaTitle.query.filter_by(slug=slug, status="published").first_or_404()
-    now = datetime.utcnow()
+    now = utcnow()
     licence = (
         CinemaLicense.query
         .join(CinemaProvider, CinemaProvider.id == CinemaLicense.provider_id)
@@ -3585,7 +3590,7 @@ def compare():
 
     products = []
     for pid in ids[:4]:
-        product = Product.query.get(pid)
+        product = db.session.get(Product, pid)
         if product and product.active:
             products.append(product)
 
@@ -4016,7 +4021,7 @@ def profile_settings():
                 flash("این ایمیل قبلاً برای یک حساب دیگر ثبت شده است.", "danger")
             else:
                 pending = AccountEmailChange.query.filter_by(user_id=user.id).first()
-                now = datetime.utcnow()
+                now = utcnow()
                 if pending and pending.sent_at and now - pending.sent_at < timedelta(seconds=60):
                     flash("برای ارسال دوباره کد، کمی صبر کنید.", "warning")
                 else:
@@ -4041,7 +4046,7 @@ def profile_settings():
         elif action == "email_confirm":
             code = request.form.get("code", "").strip()
             pending = AccountEmailChange.query.filter_by(user_id=user.id).first()
-            now = datetime.utcnow()
+            now = utcnow()
             if (
                 not pending
                 or not pending.code_hash
@@ -4818,7 +4823,7 @@ def notification_mark_read(notification_id):
         id=notification_id, recipient_id=session["user_id"]
     ).first_or_404()
     if item.read_at is None:
-        item.read_at = datetime.utcnow()
+        item.read_at = utcnow()
         db.session.commit()
     return jsonify({"ok": True})
 
@@ -4828,7 +4833,7 @@ def notification_mark_read(notification_id):
 def notifications_mark_all_read():
     UserNotification.query.filter_by(
         recipient_id=session["user_id"], read_at=None
-    ).update({"read_at": datetime.utcnow()}, synchronize_session=False)
+    ).update({"read_at": utcnow()}, synchronize_session=False)
     db.session.commit()
     return jsonify({"ok": True, "unread_count": 0})
 
@@ -5005,7 +5010,7 @@ def order_invoice(order_id):
     if not invoice:
         invoice = Invoice(
             order_id=order.id,
-            invoice_number=f"KH-{datetime.utcnow().strftime('%Y%m%d')}-{order.id:06d}",
+            invoice_number=f"KH-{utcnow().strftime('%Y%m%d')}-{order.id:06d}",
             buyer_name=order.customer_name,
             buyer_phone=order.phone,
             buyer_address=order.address,
@@ -5071,7 +5076,7 @@ def admin_issue_invoice(order_id):
     if not invoice:
         invoice = Invoice(
             order_id=order.id,
-            invoice_number=f"KH-{datetime.utcnow().strftime('%Y%m%d')}-{order.id:06d}",
+            invoice_number=f"KH-{utcnow().strftime('%Y%m%d')}-{order.id:06d}",
         )
         db.session.add(invoice)
 
@@ -5943,7 +5948,7 @@ def request_return(order_id):
         reason=reason,
         details=details,
         status="در انتظار بررسی",
-        seller_deadline=datetime.utcnow() + timedelta(days=2),
+        seller_deadline=utcnow() + timedelta(days=2),
     ))
     db.session.commit()
     flash("درخواست مرجوعی ثبت شد و در صف بررسی خریدینو قرار گرفت.", "success")

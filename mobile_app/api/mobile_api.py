@@ -1,7 +1,9 @@
-from flask import Blueprint, jsonify, request
+import re
+import requests
+from flask import Blueprint, jsonify, request, session
 
 
-def register_mobile_api(app, db, Product, Category, Store, Offer):
+def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode=None):
     """Register the mobile API once.
 
     The API is intentionally read-only here. Authentication can be added later
@@ -55,6 +57,136 @@ def register_mobile_api(app, db, Product, Category, Store, Offer):
                 })
             data["offers"] = offers
         return data
+
+    def normalize_barcode(raw):
+        code = re.sub(r"[\\s-]", "", str(raw or ""))
+        if not code.isdigit() or len(code) not in {8, 12, 13, 14}:
+            return None
+        digits = [int(ch) for ch in code]
+        check = digits.pop()
+        total = sum(value * (3 if (len(digits) - index) % 2 else 1) for index, value in enumerate(digits))
+        expected = (10 - total % 10) % 10
+        return code if check == expected else None
+
+    def external_barcode_lookup(code):
+        # Open Facts databases are community-maintained; coverage is strongest
+        # for food/beauty/pet products and is not guaranteed for every retail item.
+        providers = (
+            ("open_food_facts", "https://world.openfoodfacts.org/api/v2/product/{code}.json"),
+            ("open_products_facts", "https://world.openproductsfacts.org/api/v2/product/{code}.json"),
+            ("open_beauty_facts", "https://world.openbeautyfacts.org/api/v2/product/{code}.json"),
+            ("open_pet_food_facts", "https://world.openpetfoodfacts.org/api/v2/product/{code}.json"),
+        )
+        headers = {"User-Agent": "Kharidino/1.1 (https://github.com/amirhoseinmo8imi-hash/kharidino; barcode-lookup)"}
+        for source, endpoint in providers:
+            try:
+                response = requests.get(endpoint.format(code=code), headers=headers, timeout=(2.5, 5))
+                if response.status_code != 200:
+                    continue
+                payload = response.json()
+                item = payload.get("product") if isinstance(payload, dict) else None
+                if not isinstance(item, dict) or payload.get("status") != 1:
+                    continue
+                name = (item.get("product_name_fa") or item.get("product_name") or item.get("product_name_en") or "").strip()
+                image = (item.get("image_front_url") or item.get("image_url") or "").strip()
+                if not name:
+                    continue
+                return {
+                    "found": True,
+                    "source": source,
+                    "barcode": code,
+                    "name": name[:200],
+                    "brand": (item.get("brands") or "")[:160],
+                    "description": (item.get("generic_name_fa") or item.get("generic_name") or item.get("quantity") or "")[:1200],
+                    "image": image,
+                    "image_attribution": "Open Facts community database",
+                    "category": (item.get("categories") or "")[:300],
+                    "quantity": (item.get("quantity") or "")[:100],
+                    "external_url": "https://world.openfoodfacts.org/product/" + code,
+                }
+            except (requests.RequestException, ValueError, TypeError):
+                continue
+        return {"found": False, "barcode": code}
+
+    @bp.get("/barcode/<code>")
+    def barcode_lookup(code):
+        normalized = normalize_barcode(code)
+        if not normalized:
+            return jsonify({"found": False, "error": "invalid_barcode", "message": "بارکد معتبر نیست."}), 400
+        if ProductBarcode is not None:
+            local = ProductBarcode.query.filter_by(code=normalized).first()
+            if local and local.status == "approved" and local.product and local.product.active:
+                return jsonify({
+                    "found": True, "source": "kharidino", "barcode": normalized,
+                    "product": product_json(local.product, include_offers=True),
+                })
+            if local and local.status == "pending":
+                return jsonify({"found": False, "pending": True, "barcode": normalized,
+                                "message": "این کالا برای بررسی فروشنده ثبت شده است."})
+        result = external_barcode_lookup(normalized)
+        return jsonify(result)
+
+    @bp.post("/barcode/submit")
+    def barcode_submit():
+        if not session.get("user_id"):
+            return jsonify({"error": "authentication_required", "message": "برای ثبت کالا ابتدا وارد حساب شو."}), 401
+        if ProductBarcode is None:
+            return jsonify({"error": "barcode_catalog_unavailable"}), 503
+        payload = request.get_json(silent=True) or request.form
+        normalized = normalize_barcode(payload.get("barcode") or payload.get("code"))
+        name = clean_query(payload.get("name"), 200)
+        brand = clean_query(payload.get("brand"), 160)
+        description = clean_query(payload.get("description"), 1200)
+        image_url_value = clean_query(payload.get("image_url"), 900)
+        if not normalized or not name:
+            return jsonify({"error": "barcode_and_name_required", "message": "بارکد معتبر و نام کالا الزامی است."}), 400
+        if image_url_value and not image_url_value.startswith("https://"):
+            return jsonify({"error": "invalid_image_url", "message": "آدرس تصویر باید امن و با https باشد."}), 400
+        existing = ProductBarcode.query.filter_by(code=normalized).first()
+        if existing:
+            if existing.status == "approved" and existing.product:
+                return jsonify({"error": "product_already_exists", "product_id": existing.product_id}), 409
+            return jsonify({"error": "submission_already_exists", "status": existing.status}), 409
+        submission = ProductBarcode(
+            code=normalized, status="pending", source="seller",
+            submitted_by=session["user_id"], product_name=name, brand=brand,
+            description=description, image_url=image_url_value,
+        )
+        db.session.add(submission)
+        db.session.commit()
+        return jsonify({"ok": True, "status": "pending", "barcode": normalized,
+                        "message": "درخواست ثبت کالا برای بررسی مدیر ارسال شد."}), 201
+
+    @bp.get("/barcode/submissions")
+    def barcode_submissions():
+        if ProductBarcode is None:
+            return jsonify({"items": []}), 200
+        user = db.session.get(__import__("app").User, session.get("user_id")) if session.get("user_id") else None
+        if not user or user.role != "admin":
+            return jsonify({"error": "admin_required"}), 403
+        rows = ProductBarcode.query.filter_by(status="pending").order_by(ProductBarcode.created_at.asc()).limit(100).all()
+        return jsonify({"items": [{
+            "id": row.id, "barcode": row.code, "name": row.product_name,
+            "brand": row.brand, "description": row.description, "image_url": row.image_url,
+            "submitted_by": row.submitted_by,
+        } for row in rows]})
+
+    @bp.post("/barcode/submissions/<int:submission_id>/approve")
+    def barcode_submission_approve(submission_id):
+        if ProductBarcode is None:
+            return jsonify({"error": "barcode_catalog_unavailable"}), 503
+        user = db.session.get(__import__("app").User, session.get("user_id")) if session.get("user_id") else None
+        if not user or user.role != "admin":
+            return jsonify({"error": "admin_required"}), 403
+        row = ProductBarcode.query.filter_by(id=submission_id, status="pending").first_or_404()
+        product = Product(name=row.product_name, description=row.description, price=0,
+                          image=row.image_url, active=True)
+        db.session.add(product)
+        db.session.flush()
+        row.product_id = product.id
+        row.status = "approved"
+        db.session.commit()
+        return jsonify({"ok": True, "product_id": product.id, "barcode": row.code}), 201
 
     @bp.get("/health")
     def health():

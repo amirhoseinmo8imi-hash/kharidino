@@ -4829,7 +4829,7 @@ def notification_preferences_update():
     for key in ("quiet_start", "quiet_end"):
         if key in payload:
             value = str(payload.get(key) or "").strip()
-            if not re.fullmatch(r"(?:[01]\\d|2[0-3]):[0-5]\\d", value):
+            if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value):
                 return jsonify({"ok": False, "error": "ساعت سکوت نامعتبر است."}), 400
             setattr(preference, key, value)
     db.session.commit()

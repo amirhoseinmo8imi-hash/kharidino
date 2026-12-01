@@ -1,6 +1,6 @@
 from flask import Flask
 
-from app import Category, Offer, Product, ProductBarcode, Store, db
+from app import Category, Offer, Product, ProductBarcode, Store, User, db
 from mobile_app.api.mobile_api import register_mobile_api
 
 
@@ -137,8 +137,16 @@ def test_barcode_submission_requires_login_and_is_moderated():
     client = app.test_client()
     payload = {"barcode": "3017620422003", "name": "Nutella", "brand": "Ferrero"}
     assert client.post("/api/mobile/barcode/submit", json=payload).status_code == 401
+    with app.app_context():
+        user = User(name="Seller", email="seller@example.test", password="hashed", role="user")
+        db.session.add(user)
+        db.session.commit()
+        user_id = user.id
     with client.session_transaction() as browser_session:
-        browser_session["user_id"] = 999
-    response = client.post("/api/mobile/barcode/submit", json=payload)
+        browser_session["user_id"] = user_id
+        browser_session["csrf_token"] = "test-csrf-token"
+        browser_session["_kharidino_csrf_token"] = "test-csrf-token"
+    response = client.post("/api/mobile/barcode/submit", json=payload,
+                           headers={"X-CSRF-Token": "test-csrf-token"})
     assert response.status_code == 201
     assert response.get_json()["status"] == "pending"

@@ -1,3 +1,4 @@
+import json
 import re
 import uuid
 from pathlib import Path
@@ -25,6 +26,41 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
 
     def clean_query(value, max_length=100):
         return (value or "").strip()[:max_length]
+
+    metadata_schema_ready = False
+
+    def ensure_barcode_metadata_schema():
+        """Add metadata columns to existing installations without requiring Alembic."""
+        nonlocal metadata_schema_ready
+        if metadata_schema_ready or ProductBarcode is None:
+            return True
+        try:
+            from sqlalchemy import inspect
+            inspector = inspect(db.engine)
+            if "product_barcode" not in inspector.get_table_names():
+                return False
+            existing_columns = {column["name"] for column in inspector.get_columns("product_barcode")}
+            migrations = {
+                "external_url": "ALTER TABLE product_barcode ADD COLUMN external_url VARCHAR(900) NOT NULL DEFAULT ''",
+                "image_attribution": "ALTER TABLE product_barcode ADD COLUMN image_attribution VARCHAR(200) NOT NULL DEFAULT ''",
+                "attributes_json": "ALTER TABLE product_barcode ADD COLUMN attributes_json TEXT NOT NULL DEFAULT '{}'",
+            }
+            with db.engine.begin() as connection:
+                for column_name, statement in migrations.items():
+                    if column_name not in existing_columns:
+                        connection.exec_driver_sql(statement)
+            metadata_schema_ready = True
+            return True
+        except Exception:
+            app.logger.exception("Could not upgrade barcode metadata schema")
+            return False
+
+    def decode_attributes(raw):
+        try:
+            value = json.loads(raw or "{}")
+            return value if isinstance(value, (dict, list)) else {}
+        except (TypeError, ValueError):
+            return {}
 
     def product_json(product, include_offers=False):
         data = {
@@ -60,6 +96,14 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                     "in_stock": bool(offer.in_stock),
                 })
             data["offers"] = offers
+            barcode_rows = getattr(product, "barcode_records", []) or []
+            approved = next((row for row in barcode_rows if row.status == "approved"), None)
+            if approved:
+                data["barcode"] = approved.code
+                data["brand"] = approved.brand or ""
+                data["attributes"] = decode_attributes(getattr(approved, "attributes_json", "{}"))
+                data["external_url"] = getattr(approved, "external_url", "") or ""
+                data["image_attribution"] = getattr(approved, "image_attribution", "") or ""
         return data
 
     def _gtin_checksum_valid(code):
@@ -211,6 +255,8 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
 
     @bp.get("/barcode/<code>")
     def barcode_lookup(code):
+        if ProductBarcode is not None and not ensure_barcode_metadata_schema():
+            return jsonify({"error": "barcode_catalog_unavailable"}), 503
         normalized = normalize_barcode(code)
         if not normalized:
             return jsonify({"found": False, "error": "invalid_barcode", "message": "بارکد معتبر نیست."}), 400
@@ -220,6 +266,9 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                 return jsonify({
                     "found": True, "source": "kharidino", "barcode": normalized,
                     "brand": local.brand, "description": local.description,
+                    "attributes": decode_attributes(getattr(local, "attributes_json", "{}")),
+                    "external_url": getattr(local, "external_url", "") or "",
+                    "image_attribution": getattr(local, "image_attribution", "") or "",
                     "product": product_json(local.product, include_offers=True),
                 })
             if local and local.status == "pending":
@@ -230,7 +279,9 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                     "found": True, "source": local.source, "barcode": normalized,
                     "name": local.product_name, "brand": local.brand,
                     "description": local.description, "image": local.image_url,
-                    "image_attribution": "Open Facts community database",
+                    "attributes": decode_attributes(getattr(local, "attributes_json", "{}")),
+                    "external_url": getattr(local, "external_url", "") or "",
+                    "image_attribution": getattr(local, "image_attribution", "") or "",
                 })
         result = external_barcode_lookup(normalized)
         if result.get("found") and ProductBarcode is not None:
@@ -238,6 +289,9 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                 code=normalized, status="external", source=result.get("source", "open_facts"),
                 product_name=result.get("name", ""), brand=result.get("brand", ""),
                 description=result.get("description", ""), image_url=result.get("image", ""),
+                external_url=result.get("external_url", "")[:900],
+                image_attribution=result.get("image_attribution", "")[:200],
+                attributes_json=json.dumps(result.get("attributes") or {}, ensure_ascii=False)[:50000],
             )
             db.session.add(cached)
             try:
@@ -254,6 +308,8 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
     def barcode_submit():
         if not session.get("user_id"):
             return jsonify({"error": "authentication_required", "message": "برای ثبت کالا ابتدا وارد حساب شو."}), 401
+        if ProductBarcode is not None and not ensure_barcode_metadata_schema():
+            return jsonify({"error": "barcode_catalog_unavailable"}), 503
         if ProductBarcode is None:
             return jsonify({"error": "barcode_catalog_unavailable"}), 503
         payload = request.get_json(silent=True) or request.form
@@ -262,6 +318,15 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
         brand = clean_query(payload.get("brand"), 160)
         description = clean_query(payload.get("description"), 1200)
         image_url_value = clean_query(payload.get("image_url"), 900)
+        raw_attributes = payload.get("attributes", {})
+        if isinstance(raw_attributes, str):
+            try:
+                raw_attributes = json.loads(raw_attributes)
+            except ValueError:
+                raw_attributes = {}
+        if not isinstance(raw_attributes, (dict, list)):
+            raw_attributes = {}
+        attributes_json = json.dumps(raw_attributes, ensure_ascii=False)[:50000]
         if not normalized or not name:
             return jsonify({"error": "barcode_and_name_required", "message": "بارکد معتبر و نام کالا الزامی است."}), 400
         if image_url_value and not image_url_value.startswith("https://"):
@@ -302,6 +367,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
             existing.product_name = name
             existing.brand = brand
             existing.description = description
+            existing.attributes_json = attributes_json
             if image_url_value:
                 existing.image_url = image_url_value
             submission = existing
@@ -310,6 +376,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                 code=normalized, status="pending", source="seller",
                 submitted_by=session["user_id"], product_name=name, brand=brand,
                 description=description, image_url=image_url_value,
+                attributes_json=attributes_json,
             )
             db.session.add(submission)
         db.session.commit()
@@ -323,11 +390,14 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
         user = db.session.get(__import__("app").User, session.get("user_id")) if session.get("user_id") else None
         if not user or user.role != "admin":
             return jsonify({"error": "admin_required"}), 403
+        if not ensure_barcode_metadata_schema():
+            return jsonify({"error": "barcode_catalog_unavailable"}), 503
         rows = ProductBarcode.query.filter_by(status="pending").order_by(ProductBarcode.created_at.asc()).limit(100).all()
         return jsonify({"items": [{
             "id": row.id, "barcode": row.code, "name": row.product_name,
             "brand": row.brand, "description": row.description, "image_url": row.image_url,
             "submitted_by": row.submitted_by,
+            "attributes": decode_attributes(getattr(row, "attributes_json", "{}")),
         } for row in rows]})
 
     @bp.post("/barcode/submissions/<int:submission_id>/approve")
@@ -337,6 +407,8 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
         user = db.session.get(__import__("app").User, session.get("user_id")) if session.get("user_id") else None
         if not user or user.role != "admin":
             return jsonify({"error": "admin_required"}), 403
+        if not ensure_barcode_metadata_schema():
+            return jsonify({"error": "barcode_catalog_unavailable"}), 503
         row = ProductBarcode.query.filter_by(id=submission_id, status="pending").first_or_404()
         product = Product(name=row.product_name, description=row.description, price=0,
                           image=row.image_url, active=True)

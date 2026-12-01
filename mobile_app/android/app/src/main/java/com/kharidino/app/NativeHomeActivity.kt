@@ -83,13 +83,13 @@ private fun KharidinoApp() {
             .addOnSuccessListener { barcode ->
                 val code = barcode.rawValue?.trim().orEmpty()
                 if (code.isNotBlank()) scope.launch {
-                    barcodeMessage = "بارکد: $code\\nدر حال جست‌وجو..."
+                    barcodeMessage = "بارکد: $code\nدر حال جست‌وجو..."
                     try {
                         val result = ApiClient.service.barcodeLookup(code)
                         val found = result["found"] == true
                         val product = result["product"] as? Map<*, *>
                         val name = product?.get("name")?.toString() ?: result["name"]?.toString()
-                        barcodeMessage = if (found) "بارکد: $code\\n${name ?: "محصول پیدا شد"}\\nاطلاعات از کاتالوگ خریدینو دریافت شد."
+                        barcodeMessage = if (found) "بارکد: $code\n${name ?: "محصول پیدا شد"}\nاطلاعات از کاتالوگ خریدینو دریافت شد."
                             else result["message"]?.toString() ?: "این بارکد در کاتالوگ پیدا نشد. برای ثبت کالا ابتدا وارد حساب شو."
                     } catch (_: Exception) {
                         barcodeMessage = "بارکد $code خوانده شد، اما اتصال به کاتالوگ برقرار نشد. دوباره تلاش کن."

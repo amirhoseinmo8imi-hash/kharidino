@@ -24,7 +24,7 @@
     <div class="kh-barcode-camera" id="khBarcodeCamera"><video id="khBarcodeVideo" playsinline muted></video><div class="kh-barcode-frame"></div></div>
     <div class="kh-barcode-status" id="khBarcodeStatus" role="status" aria-live="polite">برای شروع، بارکد را وارد کن یا دوربین را روشن کن.</div>
     <article class="kh-barcode-result" id="khBarcodeResult">
-      <div class="kh-barcode-product"><img id="khBarcodeImage" alt="تصویر محصول" hidden><div><h2 id="khBarcodeName"></h2><p id="khBarcodeBrand"></p><p id="khBarcodeDescription"></p><p class="kh-barcode-source" id="khBarcodeSource"></p><a id="khBarcodeProductLink" hidden class="btn btn-primary">مشاهده محصول در خریدینو</a></div></div>
+      <div class="kh-barcode-product"><img id="khBarcodeImage" alt="تصویر محصول" hidden><div><h2 id="khBarcodeName"></h2><p id="khBarcodeBrand"></p><p id="khBarcodeDescription"></p><p id="khBarcodeCategory"></p><p class="kh-barcode-source" id="khBarcodeSource"></p><a id="khBarcodeProductLink" hidden class="btn btn-primary">مشاهده محصول در خریدینو</a></div></div>
       <section class="kh-barcode-metadata" id="khBarcodeMetadata" hidden><h3>مشخصات تکمیلی محصول</h3><dl id="khBarcodeMetadataList"></dl></section>
     </article>
     <form class="kh-barcode-submit" id="khBarcodeSubmit">
@@ -51,6 +51,7 @@
    el("khBarcodeName").textContent=data.name||"محصول بدون نام";
    el("khBarcodeBrand").textContent=data.brand?("برند: "+data.brand):"";
    el("khBarcodeDescription").textContent=data.description||data.quantity||"";
+   el("khBarcodeCategory").textContent=data.category?("دسته‌بندی: "+data.category):"";
    el("khBarcodeSource").textContent=data.source==="kharidino"?"ثبت‌شده در کاتالوگ خریدینو":("منبع اطلاعات: "+(data.image_attribution||data.source||"بانک اطلاعات محصول"));
    const metadata=data.attributes&&typeof data.attributes==="object"?data.attributes:{};
    const metadataList=el("khBarcodeMetadataList"),metadataPanel=el("khBarcodeMetadata");

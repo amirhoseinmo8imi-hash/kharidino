@@ -1,6 +1,6 @@
 import re
 import requests
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, jsonify, request, session, render_template
 
 
 def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode=None):
@@ -17,6 +17,8 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
     def image_url(product):
         if not product.image:
             return ""
+        if product.image.startswith(("https://", "http://", "/")):
+            return product.image
         return "/static/" + product.image.lstrip("/")
 
     def clean_query(value, max_length=100):
@@ -295,5 +297,8 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
         ).order_by(Product.id.desc()).limit(50).all()
         return jsonify({"items": [product_json(p) for p in rows], "total": len(rows)})
 
+    if "barcode_scan_page" not in app.view_functions:
+        app.add_url_rule("/scan", endpoint="barcode_scan_page",
+                         view_func=lambda: render_template("barcode_scan.html"), methods=["GET"])
     app.register_blueprint(bp)
     return app

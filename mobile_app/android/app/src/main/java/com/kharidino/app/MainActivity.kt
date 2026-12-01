@@ -50,7 +50,10 @@ class MainActivity : ComponentActivity() {
                 if (!Python.isStarted()) Python.start(AndroidPlatform(this))
                 Python.getInstance().getModule("android_server")
                     .callAttr("start", File(filesDir, "kharidino").absolutePath, 8765)
-                runOnUiThread { showWebsite() }
+                runOnUiThread {
+                    startActivity(Intent(this@MainActivity, NativeHomeActivity::class.java))
+                    finish()
+                }
             } catch (error: Exception) {
                 runOnUiThread {
                     progress.visibility = View.GONE

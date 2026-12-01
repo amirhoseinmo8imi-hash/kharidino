@@ -22,3 +22,17 @@ def test_vehicle_unread_script_stays_inside_document():
 def test_csrf_fetch_only_attaches_token_to_same_origin():
     text = BASE.read_text(encoding="utf-8")
     assert "target.origin===window.location.origin" in text
+
+
+def test_ui_foundation_is_loaded_after_legacy_styles():
+    text = BASE.read_text(encoding="utf-8")
+    foundation = text.find("kharidino-ui-foundation-v3.css")
+    settings = text.find("kharidino-settings-centre.css")
+    assert foundation > settings >= 0
+
+
+def test_ui_foundation_has_mobile_readability_and_reduced_motion_rules():
+    css = (ROOT / "static" / "css" / "kharidino-ui-foundation-v3.css").read_text(encoding="utf-8")
+    assert "@media(max-width:760px)" in css
+    assert "font-size:14px" in css
+    assert "prefers-reduced-motion:reduce" in css

@@ -101,7 +101,31 @@ android {
         buildConfigField("String", "KHARIDINO_BASE_URL", "\"$baseUrl\"")
     }
 
+    // Release signing is enabled only when all four secrets are provided by CI.
+    // Local/debug builds remain usable without a private keystore.
+    val signingStoreFile = System.getenv("ANDROID_KEYSTORE_PATH")
+    val signingStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    val signingKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+    val signingKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    val releaseSigningReady = listOf(
+        signingStoreFile, signingStorePassword, signingKeyAlias, signingKeyPassword
+    ).all { !it.isNullOrBlank() }
+
+    if (releaseSigningReady) {
+        signingConfigs.create("release") {
+            storeFile = file(signingStoreFile!!)
+            storePassword = signingStorePassword
+            keyAlias = signingKeyAlias
+            keyPassword = signingKeyPassword
+        }
+    }
+
     buildTypes {
+        getByName("release") {
+            if (releaseSigningReady) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 
     compileOptions {

@@ -32,15 +32,22 @@ def register_mobile_api(app, db, Product, Category, Store, Offer):
         }
         if include_offers:
             offers = []
-            for offer in Offer.query.filter_by(
-                product_id=product.id, in_stock=True
-            ).filter(Offer.price > 0).order_by(Offer.price.asc(), Offer.id.asc()).all():
-                store = db.session.get(Store, offer.store_id)
-                if not store or not store.active:
-                    continue
+            rows = (
+                db.session.query(Offer, Store)
+                .join(Store, Offer.store_id == Store.id)
+                .filter(
+                    Offer.product_id == product.id,
+                    Offer.in_stock.is_(True),
+                    Offer.price > 0,
+                    Store.active.is_(True),
+                )
+                .order_by(Offer.price.asc(), Offer.id.asc())
+                .all()
+            )
+            for offer, store in rows:
                 offers.append({
                     "id": offer.id,
-                    "store_id": offer.store_id,
+                    "store_id": store.id,
                     "store": store.name,
                     "price": offer.price,
                     "url": offer.url or "",

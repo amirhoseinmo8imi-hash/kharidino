@@ -8,7 +8,7 @@
 .kh-barcode-actions{display:flex;gap:10px;flex-wrap:wrap}.kh-barcode-actions input{flex:1;min-width:180px;padding:13px;border:1px solid #dfe3ea;border-radius:12px;font-size:16px;direction:ltr;text-align:center}
 .kh-barcode-btn{border:0;border-radius:12px;padding:12px 18px;background:#ef4056;color:#fff;font-weight:800;cursor:pointer;min-height:46px}.kh-barcode-btn.secondary{background:#edf0f5;color:#283244}
 .kh-barcode-camera{display:none;margin-top:16px;overflow:hidden;border-radius:16px;background:#080d18;min-height:220px;position:relative}.kh-barcode-camera.active{display:block}.kh-barcode-camera video{display:block;width:100%;max-height:420px;object-fit:cover}.kh-barcode-frame{position:absolute;left:12%;right:12%;top:36%;height:28%;border:2px solid #fff;border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.24);pointer-events:none}
-.kh-barcode-status{margin:14px 0 0;padding:11px 13px;border-radius:12px;background:#f4f6fa;color:#505a68;line-height:1.8}.kh-barcode-result{display:none;margin-top:18px}.kh-barcode-result.show{display:block}.kh-barcode-product{display:grid;grid-template-columns:130px minmax(0,1fr);gap:16px;align-items:center}.kh-barcode-product img{width:130px;height:130px;object-fit:contain;background:#fff;border:1px solid #eceef2;border-radius:14px}.kh-barcode-product h2{margin:0 0 8px;font-size:19px}.kh-barcode-product p{margin:4px 0;color:#657080;line-height:1.8}.kh-barcode-source{font-size:11px;color:#7a8492}.kh-barcode-submit{display:none;margin-top:18px;border-top:1px solid #edf0f4;padding-top:18px}.kh-barcode-submit.show{display:block}.kh-barcode-submit input,.kh-barcode-submit textarea{width:100%;padding:12px;border:1px solid #dfe3ea;border-radius:11px;margin:6px 0 12px}.kh-barcode-submit label{font-size:13px;font-weight:700}
+.kh-barcode-status{margin:14px 0 0;padding:11px 13px;border-radius:12px;background:#f4f6fa;color:#505a68;line-height:1.8}.kh-barcode-result{display:none;margin-top:18px}.kh-barcode-result.show{display:block}.kh-barcode-product{display:grid;grid-template-columns:130px minmax(0,1fr);gap:16px;align-items:center}.kh-barcode-product img{width:130px;height:130px;object-fit:contain;background:#fff;border:1px solid #eceef2;border-radius:14px}.kh-barcode-product h2{margin:0 0 8px;font-size:19px}.kh-barcode-product p{margin:4px 0;color:#657080;line-height:1.8}.kh-barcode-source{font-size:11px;color:#7a8492}.kh-barcode-metadata{margin-top:16px;padding:14px;border:1px solid #edf0f4;border-radius:14px;background:var(--ku-card,#fff)}.kh-barcode-metadata h3{margin:0 0 9px;font-size:15px}.kh-barcode-metadata dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}.kh-barcode-metadata dl div{padding:8px;background:rgba(120,130,150,.06);border-radius:9px;min-width:0}.kh-barcode-metadata dt{font-size:11px;color:#778191;margin-bottom:4px}.kh-barcode-metadata dd{margin:0;font-size:13px;overflow-wrap:anywhere;line-height:1.7}.kh-barcode-submit{display:none;margin-top:18px;border-top:1px solid #edf0f4;padding-top:18px}.kh-barcode-submit.show{display:block}.kh-barcode-submit input,.kh-barcode-submit textarea{width:100%;padding:12px;border:1px solid #dfe3ea;border-radius:11px;margin:6px 0 12px}.kh-barcode-submit label{font-size:13px;font-weight:700}
 @media(max-width:520px){.kh-barcode-panel{padding:13px}.kh-barcode-product{grid-template-columns:88px minmax(0,1fr);gap:11px}.kh-barcode-product img{width:88px;height:88px}.kh-barcode-product h2{font-size:16px}.kh-barcode-actions>*{width:100%}}
 </style>
 {% endblock %}
@@ -25,6 +25,7 @@
     <div class="kh-barcode-status" id="khBarcodeStatus" role="status" aria-live="polite">برای شروع، بارکد را وارد کن یا دوربین را روشن کن.</div>
     <article class="kh-barcode-result" id="khBarcodeResult">
       <div class="kh-barcode-product"><img id="khBarcodeImage" alt="تصویر محصول" hidden><div><h2 id="khBarcodeName"></h2><p id="khBarcodeBrand"></p><p id="khBarcodeDescription"></p><p class="kh-barcode-source" id="khBarcodeSource"></p><a id="khBarcodeProductLink" hidden class="btn btn-primary">مشاهده محصول در خریدینو</a></div></div>
+      <section class="kh-barcode-metadata" id="khBarcodeMetadata" hidden><h3>مشخصات تکمیلی محصول</h3><dl id="khBarcodeMetadataList"></dl></section>
     </article>
     <form class="kh-barcode-submit" id="khBarcodeSubmit">
       <h3>محصول پیدا نشد؟ آن را به خریدینو معرفی کن</h3>
@@ -51,6 +52,23 @@
    el("khBarcodeBrand").textContent=data.brand?("برند: "+data.brand):"";
    el("khBarcodeDescription").textContent=data.description||data.quantity||"";
    el("khBarcodeSource").textContent=data.source==="kharidino"?"ثبت‌شده در کاتالوگ خریدینو":("منبع اطلاعات: "+(data.image_attribution||data.source||"بانک اطلاعات محصول"));
+   const metadata=data.attributes&&typeof data.attributes==="object"?data.attributes:{};
+   const metadataList=el("khBarcodeMetadataList"),metadataPanel=el("khBarcodeMetadata");
+   metadataList.replaceChildren();
+   const pretty=value=>typeof value==="object"&&value!==null?JSON.stringify(value):String(value??"");
+   const rows=[];
+   Object.entries(metadata).forEach(([key,value])=>{
+     if(value===null||value===""||value===undefined) return;
+     if(key==="attributes"&&value&&typeof value==="object"){
+       Object.entries(value).forEach(([nestedKey,nestedValue])=>{if(nestedValue!==null&&nestedValue!==""&&nestedValue!==undefined)rows.push([nestedKey,pretty(nestedValue)]);});
+     }else rows.push([key,pretty(value)]);
+   });
+   rows.slice(0,24).forEach(([key,value])=>{
+     const wrap=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");
+     dt.textContent=key.replace(/[_-]/g," ");dd.textContent=value.length>1200?value.slice(0,1200)+"…":value;
+     wrap.append(dt,dd);metadataList.append(wrap);
+   });
+   metadataPanel.hidden=rows.length===0;
    const img=el("khBarcodeImage");if(data.image){img.src=data.image;img.hidden=false;}else{img.removeAttribute("src");img.hidden=true;}
    const link=el("khBarcodeProductLink");if(data.product&&data.product.id){link.href="/product/"+data.product.id;link.hidden=false;}else link.hidden=true;
  };

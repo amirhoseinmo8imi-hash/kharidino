@@ -77,7 +77,7 @@ jobs:
           gradle-version: 8.9
       - name: Prepare release keystore
         id: signing
-        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        if: env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != ''
         run: |
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/kharidino-release.keystore"
           test -s "$RUNNER_TEMP/kharidino-release.keystore"

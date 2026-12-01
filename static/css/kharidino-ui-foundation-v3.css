@@ -1,0 +1,88 @@
+/* Kharidino UI foundation v3
+   Progressive compatibility layer. Keep legacy page modules intact while
+   normalizing typography, responsive sizing, focus states and mobile density. */
+:root{
+  --kh-ui-bg:#f5f6f8;
+  --kh-ui-surface:#fff;
+  --kh-ui-surface-muted:#f8f9fb;
+  --kh-ui-text:#20242b;
+  --kh-ui-muted:#68717d;
+  --kh-ui-border:#e5e8ed;
+  --kh-ui-primary:#ef4056;
+  --kh-ui-primary-hover:#d92f48;
+  --kh-ui-success:#16845b;
+  --kh-ui-radius-sm:10px;
+  --kh-ui-radius-md:14px;
+  --kh-ui-radius-lg:20px;
+  --kh-ui-shadow:0 8px 26px rgba(20,27,38,.07);
+  --kh-ui-content:1240px;
+}
+*{box-sizing:border-box}
+html{width:100%;max-width:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:84px}
+body{
+  width:100%;max-width:100%;min-width:0;margin:0;
+  color:var(--kh-ui-text);background:var(--kh-ui-bg);
+  font-family:Tahoma,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.site-content{width:100%;max-width:100%;min-height:100vh;min-height:100dvh;background:var(--kh-ui-bg)}
+img,svg,video,canvas{max-width:100%}
+input,select,textarea,button{font:inherit}
+input,select,textarea{max-width:100%}
+button,a{-webkit-tap-highlight-color:transparent}
+:where(a,button,input,select,textarea,[tabindex]):focus-visible{
+  outline:3px solid rgba(239,64,86,.28);outline-offset:2px
+}
+:where(.kg-main,.kg-main>.container,.site-content main){min-width:0;max-width:100%}
+:where(.kg-main,.container){overflow-wrap:anywhere}
+:where(.table-wrap,.table-responsive,.table-responsive-wrapper){max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+:where(.km-product,.product-card,.kh-portal-card,.kh-home-hub,.admin-item,.stat-card){min-width:0}
+:where(.km-product img,.product-card img,.mini-image img){max-width:100%;height:auto;object-fit:contain}
+:where(.btn,button[type=submit],input[type=submit]){touch-action:manipulation}
+body.kh-modern-dark{
+  --kh-ui-bg:#0f141d;--kh-ui-surface:#171e29;--kh-ui-surface-muted:#1d2633;
+  --kh-ui-text:#eef2f7;--kh-ui-muted:#aab4c2;--kh-ui-border:#2a3544;
+  --kh-ui-shadow:0 14px 34px rgba(0,0,0,.22)
+}
+body.kh-modern-dark .site-content{background:var(--kh-ui-bg)}
+/* Readable mobile baseline: legacy pages had several 7–10px overrides. */
+@media(max-width:760px){
+  html,body{width:100%;min-width:0;overflow-x:hidden}
+  .site-content{min-height:100vh;min-height:100dvh}
+  .kg-main{width:calc(100% - 20px);max-width:var(--kh-ui-content);padding-top:12px}
+  .km-header,.km-nav-inner,.km-header>*{min-width:0}
+  .km-search input,.km-search button,.km-action,.km-nav-link{font-size:12px}
+  .km-action,.kh-theme-toggle,.kh-preferences-trigger{min-height:40px}
+  .kh-top-promo-inner{gap:8px;flex-wrap:wrap}
+  .kh-top-promo-inner span,.kh-top-promo-inner strong,.kh-top-promo-inner a{font-size:12px;line-height:1.7}
+  .kh-home-hero-pro,.kh-market-hero,.kh-auto-zone,.kh-portal-switch{max-width:100%;min-width:0}
+  .kh-home-hero-pro h1,.kh-market-hero h1{font-size:clamp(23px,6vw,32px);line-height:1.55}
+  .kh-home-hero-pro p,.kh-market-hero p{font-size:13px;line-height:1.9}
+  .kh-portal-grid,.kh-home-hubs-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .kh-portal-card,.kh-home-hub{min-width:0;padding:13px}
+  .kh-portal-copy p,.kh-home-hub span{font-size:11px;line-height:1.8}
+  .km-section-head h2,.section-header h2,.kh-section-head h2{font-size:16px;line-height:1.7}
+  .product-body h3,.km-product h3,.product-card h3{font-size:12px!important;line-height:1.8!important}
+  .product-body p,.product-card p{font-size:11px!important;line-height:1.75!important}
+  .price-row strong,.km-price strong,.product-price strong{font-size:13px!important}
+  .product-body .tag,.product-card .tag{font-size:10px!important}
+  .product-body .btn.full,.product-card .btn.full{font-size:11px!important;min-height:38px}
+  .admin-main{min-width:0;max-width:100%}
+  .kh-admin-page .admin-title h1{font-size:20px}
+  .kh-admin-page .item-main strong,.kh-admin-page td,.kh-admin-page .form-grid label{font-size:12px}
+  .kh-admin-page .item-main small,.kh-admin-page th{font-size:11px}
+  .kh-admin-page input:not([type=checkbox]):not([type=range]),
+  .kh-admin-page select,.kh-admin-page textarea{font-size:14px;padding:10px 11px}
+  .kh-admin-page .btn,.kh-admin-page button{font-size:12px;min-height:38px}
+}
+@media(max-width:420px){
+  .kg-main{width:calc(100% - 16px)}
+  .kh-portal-grid,.kh-home-hubs-grid{grid-template-columns:1fr}
+  .kh-home-hero-pro{padding:20px 16px}
+  .kh-home-hero-pro h1,.kh-market-hero h1{font-size:23px}
+  .kh-admin-page .admin-main{padding-inline:8px}
+  .kh-admin-page .admin-section:not(#dashboard){padding:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}

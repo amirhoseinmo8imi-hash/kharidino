@@ -40,7 +40,7 @@
     const empty=box.querySelector('.vehicle-chat-empty'); if(empty) empty.remove();
     const el=document.createElement('div'); el.className='vehicle-chat-message '+(m.mine?'mine':'theirs');
     el.dataset.messageId=m.id; el.innerHTML='<div>'+esc(m.body).replace(/\n/g,'<br>')+'</div><small>'+esc(m.created_at)+'</small>';
-    box.appendChild(el); lastId=Math.max(lastId,Number(m.id)); box.scrollTop=box.scrollHeight;
+    box.appendChild(el); lastId=Math.max(lastId,Number(m.id)); box.scrollTop=box.scrollHeight; if(!m.mine){document.dispatchEvent(new CustomEvent('kh-chat-incoming')); const prefs=window.KharidinoSettings&&window.KharidinoSettings.getChatPreferences?window.KharidinoSettings.getChatPreferences():{}; if(prefs.notifications&&document.hidden&&('Notification' in window)&&Notification.permission==='granted'){new Notification('پیام جدید در خریدینو',{body:String(m.body||'').slice(0,120),icon:'/static/icons/icon-192.svg'});}}
   }
   async function poll(){
     if(busy)return; busy=true;

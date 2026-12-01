@@ -117,7 +117,10 @@ class MainActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun showWebsite() {
+        // Software rendering avoids partial/black WebView surfaces on some Android GPU/driver combinations.
         webView = WebView(this).apply {
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+            setBackgroundColor(android.graphics.Color.rgb(245, 246, 248))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.databaseEnabled = true
@@ -187,7 +190,11 @@ class MainActivity : ComponentActivity() {
             loadUrl(localUrl)
         }
         root.removeAllViews()
-        root.addView(webView, FrameLayout.LayoutParams(-1, -1))
+        root.setBackgroundColor(android.graphics.Color.rgb(245, 246, 248))
+        root.addView(webView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
     }
 
     @Deprecated("Deprecated in Android")

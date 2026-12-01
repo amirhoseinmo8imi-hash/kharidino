@@ -80,3 +80,11 @@ def test_android_launcher_uses_kharidino_magenta_cart_branding():
     assert "#FFFFD56A" in foreground
     assert "#FFFFFBFF" in foreground
     assert "#FF176B" in colors
+
+
+def test_android_bundle_includes_pillow_for_secure_image_uploads():
+    gradle = (ROOT / "mobile_app/android/app/build.gradle.kts").read_text(encoding="utf-8")
+    security = (ROOT / "security_hardening.py").read_text(encoding="utf-8")
+
+    assert 'install("Pillow==10.4.0")' in gradle
+    assert "from PIL import Image" in security

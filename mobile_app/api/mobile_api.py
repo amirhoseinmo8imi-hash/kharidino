@@ -1,6 +1,7 @@
 import json
 import re
 import uuid
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import requests
@@ -315,6 +316,8 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
             if local and local.status == "pending":
                 return jsonify({"found": False, "pending": True, "barcode": normalized,
                                 "message": "این کالا برای بررسی فروشنده ثبت شده است."})
+            if local and local.status == "not_found" and local.created_at and local.created_at >= datetime.utcnow() - timedelta(hours=6):
+                return jsonify({"found": False, "barcode": normalized, "cached": True})
             if local and local.status == "external":
                 return jsonify({
                     "found": True, "source": local.source, "barcode": normalized,
@@ -325,23 +328,37 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
                     "image_attribution": getattr(local, "image_attribution", "") or "",
                 })
         result = external_barcode_lookup(normalized)
-        if result.get("found") and ProductBarcode is not None:
-            cached = ProductBarcode(
-                code=normalized, status="external", source=result.get("source", "open_facts"),
-                product_name=result.get("name", ""), brand=result.get("brand", ""),
-                description=result.get("description", ""), image_url=result.get("image", ""),
-                external_url=result.get("external_url", "")[:900],
-                image_attribution=result.get("image_attribution", "")[:200],
-                attributes_json=json.dumps(result.get("attributes") or {}, ensure_ascii=False)[:50000],
-            )
-            db.session.add(cached)
+        if ProductBarcode is not None:
+            cached = ProductBarcode.query.filter_by(code=normalized).first()
+            cache_status = "external" if result.get("found") else "not_found"
+            if cached and cached.status in {"external", "not_found"}:
+                cached.status = cache_status
+                cached.source = result.get("source", "lookup") or "lookup"
+                cached.product_name = result.get("name", "")
+                cached.brand = result.get("brand", "")
+                cached.description = result.get("description", "")
+                cached.image_url = result.get("image", "")
+                cached.external_url = result.get("external_url", "")[:900]
+                cached.image_attribution = result.get("image_attribution", "")[:200]
+                cached.attributes_json = json.dumps(result.get("attributes") or {}, ensure_ascii=False)[:50000]
+                cached.created_at = datetime.utcnow()
+            elif not cached:
+                cached = ProductBarcode(
+                    code=normalized, status=cache_status, source=result.get("source", "lookup") or "lookup",
+                    product_name=result.get("name", ""), brand=result.get("brand", ""),
+                    description=result.get("description", ""), image_url=result.get("image", ""),
+                    external_url=result.get("external_url", "")[:900],
+                    image_attribution=result.get("image_attribution", "")[:200],
+                    attributes_json=json.dumps(result.get("attributes") or {}, ensure_ascii=False)[:50000],
+                )
+                db.session.add(cached)
             try:
                 db.session.commit()
             except Exception:
                 # A concurrent request may have cached the same unique GTIN.
                 db.session.rollback()
                 existing_cache = ProductBarcode.query.filter_by(code=normalized).first()
-                if existing_cache and existing_cache.status == "external":
+                if existing_cache:
                     result["cached"] = True
         return jsonify(result)
 
@@ -400,7 +417,7 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
         if existing:
             if existing.status == "approved" and existing.product:
                 return jsonify({"error": "product_already_exists", "product_id": existing.product_id}), 409
-            if existing.status != "external":
+            if existing.status not in {"external", "not_found"}:
                 return jsonify({"error": "submission_already_exists", "status": existing.status}), 409
             existing.status = "pending"
             existing.source = "seller"

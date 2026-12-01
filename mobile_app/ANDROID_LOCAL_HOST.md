@@ -22,7 +22,7 @@ The production website database is not included in the repository or APK. Theref
 
 Local pages and SQLite-backed records can work offline on that device. This is not yet multi-device cloud synchronization. Payment settlement/callbacks, SMS/email delivery, remote password recovery, live price refresh, cloud AI/chat, external checkout, sending orders to merchants and synchronization between devices still require their external providers and a hosted backend/sync service. Orders created offline remain local to the device until that sync service is implemented.
 
-The PDF invoice endpoint may require ReportLab and Persian shaping packages not currently installed in the Android Python environment; HTML invoice views remain the supported local fallback.
+Secure image uploads use the bundled Pillow package for MIME/content verification. The PDF invoice endpoint may still require ReportLab and Persian shaping packages not currently installed in the Android Python environment; HTML invoice views remain the supported local fallback.
 
 ## Build and validation
 

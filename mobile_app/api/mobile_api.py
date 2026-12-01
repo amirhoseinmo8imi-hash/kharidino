@@ -430,6 +430,14 @@ def register_mobile_api(app, db, Product, Category, Store, Offer, ProductBarcode
             except (TypeError, ValueError):
                 return jsonify({"error": "invalid_image", "message": "فقط تصویر معتبر JPG، PNG یا WEBP پذیرفته می‌شود."}), 400
             extension = {"jpeg": ".jpg", "png": ".png", "webp": ".webp"}[image_format]
+            # A matching file signature is not sufficient: malformed images and
+            # decompression bombs must be rejected before writing to public static storage.
+            try:
+                from security_hardening import _validate_image
+                image_file.stream.seek(0)
+                _validate_image(image_file, extension.lstrip("."))
+            except (ImportError, ValueError):
+                return jsonify({"error": "invalid_image", "message": "فایل تصویر خراب یا نامعتبر است."}), 400
             relative_dir = Path("uploads") / "products" / "barcodes"
             destination_dir = Path(app.static_folder) / relative_dir
             destination_dir.mkdir(parents=True, exist_ok=True)

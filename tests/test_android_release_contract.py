@@ -27,8 +27,8 @@ def test_android_release_workflow_builds_and_uploads_both_variants():
 def test_android_app_version_increments_for_bundle_refresh():
     gradle = (ROOT / "mobile_app/android/app/build.gradle.kts").read_text(encoding="utf-8")
 
-    assert "versionCode = 8" in gradle
-    assert 'versionName = "1.1.1"' in gradle
+    assert "versionCode = 9" in gradle
+    assert 'versionName = "1.1.2"' in gradle
 
 
 def test_android_bundle_contains_the_runtime_payment_adapter():

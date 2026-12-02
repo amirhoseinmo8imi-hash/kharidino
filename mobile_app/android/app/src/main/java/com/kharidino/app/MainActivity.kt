@@ -13,9 +13,11 @@ import android.os.Environment
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -43,18 +45,24 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashReportStore.install(applicationContext)
         showStartup()
         executor.execute {
             try {
+                runOnUiThread { status.text = "در حال بررسی فایل‌های برنامه…" }
                 installWebsiteBundle()
-                if (!Python.isStarted()) Python.start(AndroidPlatform(this))
+                runOnUiThread { status.text = "در حال راه‌اندازی موتور فروشگاه…" }
+                if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
                 Python.getInstance().getModule("android_server")
                     .callAttr("start", File(filesDir, "kharidino").absolutePath, 8765)
                 runOnUiThread { showWebsite() }
             } catch (error: Exception) {
+                Log.e("KharidinoStartup", "Startup failed", error)
+                CrashReportStore.record(applicationContext, "Startup failure", "راه‌اندازی برنامه ناموفق بود.", error)
                 runOnUiThread {
-                    progress.visibility = View.GONE
-                    status.text = "راه‌اندازی خریدینو انجام نشد. برنامه را دوباره باز کن.\n\n" + error.message
+                    progress.setVisibility(View.GONE)
+                    status.text = "خریدینو نتوانست اجرا شود. گزارش خطا برای عیب‌یابی ثبت شد.\n\n" +
+                        (error.localizedMessage ?: error.javaClass.simpleName)
                 }
             }
         }
@@ -96,14 +104,39 @@ class MainActivity : ComponentActivity() {
         content.addView(progress, LinearLayout.LayoutParams(-2, -2))
         root.addView(content, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         setContentView(root)
+        addDiagnosticsButton()
     }
 
     private fun installWebsiteBundle() {
         val marker = File(filesDir, ".kharidino_bundle_version")
         val version = BuildConfig.VERSION_CODE.toString()
-        if (marker.exists() && marker.readText() == version) return
-        copyAssetTree("kharidino", File(filesDir, "kharidino"))
-        marker.writeText(version)
+        val bundleRoot = File(filesDir, "kharidino")
+        val requiredFiles = listOf(
+            "app.py",
+            "run_kharidino.py",
+            "templates/base.html",
+            "static/js/main.js",
+            "mobile_app/api/mobile_api.py"
+        )
+
+        // A previous interrupted install must not be trusted just because its
+        // version marker exists. Validate the actual payload on every launch.
+        val bundleIsComplete = requiredFiles.all { File(bundleRoot, it).isFile }
+        if (marker.exists() && marker.readText().trim() == version && bundleIsComplete) return
+
+        marker.delete()
+        copyAssetTree("kharidino", bundleRoot)
+
+        val missing = requiredFiles.filterNot { File(bundleRoot, it).isFile }
+        check(missing.isEmpty()) {
+            "بسته داخلی خریدینو ناقص است. فایل‌های پیدا نشده: ${missing.joinToString()}"
+        }
+
+        val pendingMarker = File(filesDir, ".kharidino_bundle_version.pending")
+        pendingMarker.writeText(version)
+        check(pendingMarker.renameTo(marker)) {
+            "ثبت نسخه فایل‌های خریدینو انجام نشد."
+        }
     }
 
     private fun copyAssetTree(assetPath: String, target: File) {
@@ -134,6 +167,20 @@ class MainActivity : ComponentActivity() {
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.setSupportMultipleWindows(false)
             webViewClient = object : WebViewClient() {
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    CrashReportStore.record(applicationContext, "WebView renderer crash",
+                        "Renderer process stopped. didCrash=" + detail.didCrash())
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, "بخش نمایشی خریدینو متوقف شد؛ گزارش در مرکز سلامت ذخیره شد.", Toast.LENGTH_LONG).show()
+                        showStartup()
+                        status.text = "نمایشگر برنامه متوقف شد. گزارش خطا ذخیره شد؛ برای تلاش دوباره برنامه را ببند و باز کن."
+                        this@MainActivity.progress.parent?.let { parent ->
+                            (parent as? android.view.ViewGroup)?.removeView(this@MainActivity.progress)
+                        }
+                    }
+                    return true
+                }
+
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val uri = request.url
                     if (uri.scheme == "http" && uri.host == "127.0.0.1" && uri.port == 8765) return false
@@ -216,6 +263,29 @@ class MainActivity : ComponentActivity() {
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
+        addDiagnosticsButton()
+    }
+
+    private fun addDiagnosticsButton() {
+        val density = resources.displayMetrics.density
+        val button = TextView(this).apply {
+            text = "گزارش خطا"
+            textSize = 12f
+            setTextColor(android.graphics.Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding((12 * density).toInt(), (8 * density).toInt(), (12 * density).toInt(), (8 * density).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.rgb(35, 45, 65))
+                cornerRadius = 24 * density
+                setStroke((1 * density).toInt(), android.graphics.Color.rgb(110, 125, 150))
+            }
+            contentDescription = "باز کردن مرکز سلامت و گزارش خطا"
+            setOnClickListener { CrashReportStore.show(this@MainActivity) }
+        }
+        root.addView(button, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+            topMargin = (12 * density).toInt()
+            marginEnd = (12 * density).toInt()
+        })
     }
 
     @Deprecated("Deprecated in Android")

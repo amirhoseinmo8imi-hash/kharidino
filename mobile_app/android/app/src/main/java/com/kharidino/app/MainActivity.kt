@@ -156,10 +156,12 @@ class MainActivity : ComponentActivity() {
     private fun showWebsite() {
         // Software rendering avoids partial/black WebView surfaces on some Android GPU/driver combinations.
         webView = WebView(this).apply {
-            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
             setBackgroundColor(android.graphics.Color.rgb(245, 246, 248))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+            settings.loadsImagesAutomatically = true
             settings.databaseEnabled = true
             settings.allowFileAccess = false
             settings.allowContentAccess = false

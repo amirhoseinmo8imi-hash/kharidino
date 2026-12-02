@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
                 Log.e("KharidinoStartup", "Startup failed", error)
                 CrashReportStore.record(applicationContext, "Startup failure", "راه‌اندازی برنامه ناموفق بود.", error)
                 runOnUiThread {
-                    progress.visibility = View.GONE
+                    progress.setVisibility(View.GONE)
                     status.text = "خریدینو نتوانست اجرا شود. گزارش خطا برای عیب‌یابی ثبت شد.\n\n" +
                         (error.localizedMessage ?: error.javaClass.simpleName)
                 }
@@ -174,7 +174,7 @@ class MainActivity : ComponentActivity() {
                         Toast.makeText(this@MainActivity, "بخش نمایشی خریدینو متوقف شد؛ گزارش در مرکز سلامت ذخیره شد.", Toast.LENGTH_LONG).show()
                         showStartup()
                         status.text = "نمایشگر برنامه متوقف شد. گزارش خطا ذخیره شد؛ برای تلاش دوباره برنامه را ببند و باز کن."
-                        progress.visibility = View.GONE
+                        progress.setVisibility(View.GONE)
                     }
                     return true
                 }

@@ -86,6 +86,24 @@
   }
 
   function init(){
+    // Touch-friendly account and business dropdowns for Android WebView.
+    [['.km-account-menu','.km-account-trigger'],['.km-nav-business','.km-nav-business-trigger']].forEach(function(pair){
+      document.querySelectorAll(pair[0]).forEach(function(wrapper){
+        var trigger=wrapper.querySelector(pair[1]);
+        if(!trigger || wrapper.dataset.kmTapReady==='1') return;
+        wrapper.dataset.kmTapReady='1';
+        trigger.addEventListener('click',function(event){
+          event.preventDefault(); event.stopPropagation();
+          var open=!wrapper.classList.contains('is-open');
+          document.querySelectorAll('.km-account-menu.is-open,.km-nav-business.is-open').forEach(function(other){
+            if(other!==wrapper){other.classList.remove('is-open');var t=other.querySelector('button');if(t)t.setAttribute('aria-expanded','false');}
+          });
+          wrapper.classList.toggle('is-open',open);
+          trigger.setAttribute('aria-expanded',open?'true':'false');
+        });
+      });
+    });
+
     var wrappers=Array.prototype.slice.call(document.querySelectorAll('.km-cat-menu-wrap'));
 
     wrappers.forEach(function(wrapper){
@@ -167,11 +185,27 @@
       },{passive:true});
     });
 
+    document.addEventListener('keydown',function(event){
+      if(event.key!=='Escape') return;
+      document.querySelectorAll('.km-account-menu.is-open,.km-nav-business.is-open').forEach(function(wrapper){
+        wrapper.classList.remove('is-open');
+        var trigger=wrapper.querySelector('button');
+        if(trigger) trigger.setAttribute('aria-expanded','false');
+      });
+    });
+
     document.addEventListener('click',function(event){
       wrappers.forEach(function(wrapper){
         if(!wrapper.contains(event.target)){
           wrapper.classList.remove('is-open');
           var trigger=wrapper.querySelector('.km-cat-menu-trigger');
+          if(trigger) trigger.setAttribute('aria-expanded','false');
+        }
+      });
+      document.querySelectorAll('.km-account-menu.is-open,.km-nav-business.is-open').forEach(function(wrapper){
+        if(!wrapper.contains(event.target)){
+          wrapper.classList.remove('is-open');
+          var trigger=wrapper.querySelector('button');
           if(trigger) trigger.setAttribute('aria-expanded','false');
         }
       });

@@ -13,6 +13,7 @@ import android.os.Environment
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -46,15 +47,19 @@ class MainActivity : ComponentActivity() {
         showStartup()
         executor.execute {
             try {
+                runOnUiThread { status.text = "در حال بررسی فایل‌های برنامه…" }
                 installWebsiteBundle()
-                if (!Python.isStarted()) Python.start(AndroidPlatform(this))
+                runOnUiThread { status.text = "در حال راه‌اندازی موتور فروشگاه…" }
+                if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
                 Python.getInstance().getModule("android_server")
                     .callAttr("start", File(filesDir, "kharidino").absolutePath, 8765)
                 runOnUiThread { showWebsite() }
             } catch (error: Exception) {
+                Log.e("KharidinoStartup", "Startup failed", error)
                 runOnUiThread {
                     progress.visibility = View.GONE
-                    status.text = "راه‌اندازی خریدینو انجام نشد. برنامه را دوباره باز کن.\n\n" + error.message
+                    status.text = "خریدینو نتوانست اجرا شود. گزارش خطا برای عیب‌یابی ثبت شد.\n\n" +
+                        (error.localizedMessage ?: error.javaClass.simpleName)
                 }
             }
         }
@@ -101,9 +106,33 @@ class MainActivity : ComponentActivity() {
     private fun installWebsiteBundle() {
         val marker = File(filesDir, ".kharidino_bundle_version")
         val version = BuildConfig.VERSION_CODE.toString()
-        if (marker.exists() && marker.readText() == version) return
-        copyAssetTree("kharidino", File(filesDir, "kharidino"))
-        marker.writeText(version)
+        val bundleRoot = File(filesDir, "kharidino")
+        val requiredFiles = listOf(
+            "app.py",
+            "run_kharidino.py",
+            "templates/base.html",
+            "static/js/main.js",
+            "mobile_app/api/mobile_api.py"
+        )
+
+        // A previous interrupted install must not be trusted just because its
+        // version marker exists. Validate the actual payload on every launch.
+        val bundleIsComplete = requiredFiles.all { File(bundleRoot, it).isFile }
+        if (marker.exists() && marker.readText().trim() == version && bundleIsComplete) return
+
+        marker.delete()
+        copyAssetTree("kharidino", bundleRoot)
+
+        val missing = requiredFiles.filterNot { File(bundleRoot, it).isFile }
+        check(missing.isEmpty()) {
+            "بسته داخلی خریدینو ناقص است. فایل‌های پیدا نشده: ${missing.joinToString()}"
+        }
+
+        val pendingMarker = File(filesDir, ".kharidino_bundle_version.pending")
+        pendingMarker.writeText(version)
+        check(pendingMarker.renameTo(marker)) {
+            "ثبت نسخه فایل‌های خریدینو انجام نشد."
+        }
     }
 
     private fun copyAssetTree(assetPath: String, target: File) {

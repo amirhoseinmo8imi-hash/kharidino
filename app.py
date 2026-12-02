@@ -25,6 +25,7 @@ from flask import (
 )
 
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy.orm import joinedload, selectinload
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from dotenv import load_dotenv
@@ -3147,7 +3148,11 @@ def category(category_id):
     if min_price and max_price and min_price > max_price:
         min_price, max_price = max_price, min_price
 
-    query = Product.query.filter(
+    # Preload offers and their stores in two bounded queries. Without this,
+    # rendering and sorting a category with many products causes N+1 SQLite reads.
+    query = Product.query.options(
+        selectinload(Product.offers).joinedload(Offer.store)
+    ).filter(
         Product.category_id == cat.id,
         Product.active.is_(True),
     )

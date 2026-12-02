@@ -174,7 +174,9 @@ class MainActivity : ComponentActivity() {
                         Toast.makeText(this@MainActivity, "بخش نمایشی خریدینو متوقف شد؛ گزارش در مرکز سلامت ذخیره شد.", Toast.LENGTH_LONG).show()
                         showStartup()
                         status.text = "نمایشگر برنامه متوقف شد. گزارش خطا ذخیره شد؛ برای تلاش دوباره برنامه را ببند و باز کن."
-                        progress.setVisibility(View.GONE)
+                        this@MainActivity.progress.parent?.let { parent ->
+                            (parent as? android.view.ViewGroup)?.removeView(this@MainActivity.progress)
+                        }
                     }
                     return true
                 }

@@ -17,6 +17,7 @@ import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -44,6 +45,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashReportStore.install(applicationContext)
         showStartup()
         executor.execute {
             try {
@@ -56,6 +58,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { showWebsite() }
             } catch (error: Exception) {
                 Log.e("KharidinoStartup", "Startup failed", error)
+                CrashReportStore.record(applicationContext, "Startup failure", "راه‌اندازی برنامه ناموفق بود.", error)
                 runOnUiThread {
                     progress.visibility = View.GONE
                     status.text = "خریدینو نتوانست اجرا شود. گزارش خطا برای عیب‌یابی ثبت شد.\n\n" +
@@ -101,6 +104,7 @@ class MainActivity : ComponentActivity() {
         content.addView(progress, LinearLayout.LayoutParams(-2, -2))
         root.addView(content, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         setContentView(root)
+        addDiagnosticsButton()
     }
 
     private fun installWebsiteBundle() {
@@ -163,6 +167,18 @@ class MainActivity : ComponentActivity() {
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.setSupportMultipleWindows(false)
             webViewClient = object : WebViewClient() {
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    CrashReportStore.record(applicationContext, "WebView renderer crash",
+                        "Renderer process stopped. didCrash=" + detail.didCrash())
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, "بخش نمایشی خریدینو متوقف شد؛ گزارش در مرکز سلامت ذخیره شد.", Toast.LENGTH_LONG).show()
+                        showStartup()
+                        status.text = "نمایشگر برنامه متوقف شد. گزارش خطا ذخیره شد؛ برای تلاش دوباره برنامه را ببند و باز کن."
+                        progress.visibility = View.GONE
+                    }
+                    return true
+                }
+
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val uri = request.url
                     if (uri.scheme == "http" && uri.host == "127.0.0.1" && uri.port == 8765) return false
@@ -245,6 +261,29 @@ class MainActivity : ComponentActivity() {
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
+        addDiagnosticsButton()
+    }
+
+    private fun addDiagnosticsButton() {
+        val density = resources.displayMetrics.density
+        val button = TextView(this).apply {
+            text = "گزارش خطا"
+            textSize = 12f
+            setTextColor(android.graphics.Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding((12 * density).toInt(), (8 * density).toInt(), (12 * density).toInt(), (8 * density).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.rgb(35, 45, 65))
+                cornerRadius = 24 * density
+                setStroke((1 * density).toInt(), android.graphics.Color.rgb(110, 125, 150))
+            }
+            contentDescription = "باز کردن مرکز سلامت و گزارش خطا"
+            setOnClickListener { CrashReportStore.show(this@MainActivity) }
+        }
+        root.addView(button, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+            topMargin = (12 * density).toInt()
+            marginEnd = (12 * density).toInt()
+        })
     }
 
     @Deprecated("Deprecated in Android")

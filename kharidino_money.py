@@ -18,9 +18,9 @@ class MoneyInputError(ValueError):
 
 _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 _CURRENCY_TOKENS = {
+    "تومانى": "toman",
     "تومان": "toman",
     "تومن": "toman",
-    "تومانى": "toman",
     "ریال": "rial",
     "ريال": "rial",
 }
@@ -103,9 +103,9 @@ def parse_money_to_toman(
         raise MoneyInputError("واحد پول مشخص نیست.")
 
     toman = amount if selected_currency == "toman" else amount / Decimal("10")
-    result = int(toman.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-    if result > 9_000_000_000_000_000:
+    if toman > Decimal("9000000000000000"):
         raise MoneyInputError("مبلغ از سقف مجاز سامانه بیشتر است.")
+    result = int(toman.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
     return result
 
 

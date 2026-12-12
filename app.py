@@ -3269,6 +3269,43 @@ def remove_price_alert(product_id):
     return redirect(url_for("product_detail", product_id=product_id) + "#price-alert")
 
 
+@app.get("/api/catalog/recently-viewed")
+def api_recently_viewed():
+    """Return a small, public card payload for recently viewed active products."""
+    raw_ids = (request.args.get("ids") or "").split(",")
+    product_ids = []
+    for raw_id in raw_ids[:8]:
+        try:
+            product_id = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        if product_id > 0 and product_id not in product_ids:
+            product_ids.append(product_id)
+
+    if not product_ids:
+        return jsonify({"items": []})
+
+    found = Product.query.filter(
+        Product.id.in_(product_ids),
+        Product.active.is_(True),
+    ).all()
+    by_id = {product.id: product for product in found}
+    items = []
+    for product_id in product_ids:
+        product = by_id.get(product_id)
+        if not product:
+            continue
+        items.append({
+            "id": product.id,
+            "name": product.name,
+            "price": int(lowest_price(product) or 0),
+            "image": url_for("static", filename=product.image) if product.image else "",
+            "url": url_for("product_detail", product_id=product.id),
+            "category": product.category.name if product.category else "",
+        })
+    return jsonify({"items": items})
+
+
 # =========================================================
 # PRODUCT
 # =========================================================

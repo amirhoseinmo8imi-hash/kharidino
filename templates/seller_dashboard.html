@@ -86,7 +86,8 @@
       form.querySelector('[name="category_id"]').value = String(product.category_id || '');
       form.querySelector('[name="in_stock"]').checked = !!product.in_stock;
       renderCategoryFields();
-      let savedAttributes = {}; try { savedAttributes = JSON.parse(product.attributes_json || '{}'); } catch (_) {}\n      Object.entries(savedAttributes).forEach(function ([key,value]) {
+      let savedAttributes = {}; try { savedAttributes = JSON.parse(product.attributes_json || '{}'); } catch (_) {}
+      Object.entries(savedAttributes).forEach(function ([key,value]) {
         const field = fields.querySelector('[data-facet-key="' + CSS.escape(key) + '"]');
         if (field) field.value = value;
       });

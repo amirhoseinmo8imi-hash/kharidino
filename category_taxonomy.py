@@ -6,6 +6,15 @@ Values are suggestions; sellers must provide actual product attributes.
 """
 
 CATEGORY_PROFILES = {
+    "general": {
+        "title":"همه کالاها","icon":"fa-box",
+        "facets":[
+            {"key":"brand","label":"برند","options":["ایرانی","وارداتی","سایر"]},
+            {"key":"condition","label":"وضعیت کالا","options":["نو","کارکرده","در حد نو"]},
+            {"key":"origin","label":"مبدأ","options":["تولید داخل","وارداتی","محلی"]},
+        ],
+        "tools":["مقایسه قیمت فروشندگان","فیلتر کالاهای موجود","هشدار کاهش قیمت","مرتب‌سازی بر اساس قیمت و تازگی"],
+    },
     "digital": {
         "title": "کالای دیجیتال",
         "icon": "fa-mobile-screen",
@@ -170,6 +179,6 @@ def get_category_profile(category_name):
     key = next((profile_key for profile_key, aliases in ALIASES.items()
                 if any(alias.casefold() in name for alias in aliases)), None)
     if key is None:
-        key = "home_kitchen" if "خانه" in name else "digital"
+        key = "general"
     profile = CATEGORY_PROFILES[key]
     return {"key": key, **profile}

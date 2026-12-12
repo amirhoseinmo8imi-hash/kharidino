@@ -40,7 +40,7 @@ Never run destructive tests against production data.
 
 ## 4. Payments
 
-A NextPay adapter already exists. Production remains fail-closed unless the owner supplies and configures a real provider account/API key and callback domain in a secret manager. Required production secrets and the callback/verification sequence are documented in `docs/PAYMENT_DEPLOYMENT.md`.
+The selected mode is sandbox/test. The embedded Android test build explicitly pins `PAYMENT_TEST_MODE=1` and `PAYMENT_PROVIDER=test`; its success callback is simulated and must never be treated as a bank payment. Production remains fail-closed unless the owner deliberately configures a real provider account/API key and callback domain in a secret manager. A NextPay adapter exists but is not used by the selected test build. Required production secrets and the callback/verification sequence are documented in `docs/PAYMENT_DEPLOYMENT.md`.
 
 - Do not commit provider keys or signing secrets.
 - Verify provider currency and amount units against the actual merchant contract before enabling live checkout.
@@ -49,7 +49,7 @@ A NextPay adapter already exists. Production remains fail-closed unless the owne
 
 ## 5. Shipping and tracking
 
-The current fulfillment workflow supports seller-entered carrier and tracking code, status transitions and customer tracking views. It is not a live carrier-label or live tracking integration.
+The seller workflow now exposes a validated multi-carrier registry: Post, Tipax, Chapar and manual/other. Sellers select a carrier and enter its tracking code; status transitions and customer tracking views are supported. This is still manual tracking, not a live carrier-label or live tracking integration. Unknown carrier names are rejected rather than being presented as connected providers.
 
 To activate a carrier integration, select the carrier(s), obtain merchant credentials and sandbox access, then implement and test:
 - service/price quote,
@@ -93,7 +93,7 @@ A green static/security workflow is not a penetration test.
 
 ## 8. Android APK and Samsung S21 device test
 
-GitHub Actions workflow `.github/workflows/android-release.yml` builds debug and release variants. A signed release requires the owner's signing keystore and passwords stored as GitHub Actions secrets. Never commit the keystore.
+The selected Android output is an unsigned test build. GitHub Actions workflow `.github/workflows/android-release.yml` builds debug and unsigned release variants without a keystore. A signed release requires the owner's signing keystore and passwords stored as GitHub Actions secrets; it is intentionally deferred. Never commit the keystore.
 
 - Download the `kharidino-debug-apk` artifact from a successful Actions run.
 - Install on the Samsung S21 and record Android version/build.

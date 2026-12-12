@@ -43,5 +43,5 @@ def test_profile_options_are_unique_and_safe_for_form_values():
 
 def test_unknown_category_uses_safe_general_profile():
     profile = get_category_profile("دسته نامشخص")
-    assert profile["key"] in CATEGORY_PROFILES
+    assert profile["key"] == "general"
     assert profile["facets"]

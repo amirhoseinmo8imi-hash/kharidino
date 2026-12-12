@@ -12,7 +12,11 @@
     <section id="overview" class="seller-stats"><div><i class="fa-solid fa-box"></i><b>{{ stats.products }}</b><span>محصول</span></div><div><i class="fa-solid fa-tags"></i><b>{{ stats.offers }}</b><span>قیمت فروشگاه</span></div><div><i class="fa-solid fa-circle-check"></i><b>{{ stats.in_stock }}</b><span>موجود</span></div><div><i class="fa-solid fa-bag-shopping"></i><b>{{ stats.orders }}</b><span>آیتم سفارش</span></div></section>
   <section id="products" class="seller-panel"><div class="seller-panel-head"><div><span class="merchant-kicker">CATALOG</span><h2>محصولات فروشگاه</h2><p>این بخش فقط محصولات متعلق به فروشگاه خودت را نشان می‌دهد.</p></div></div>
       <form method="post" action="{{ url_for('seller_product_save') }}" enctype="multipart/form-data" class="seller-product-form">
-        <div class="seller-form-grid"><label>نام محصول<input name="name" required placeholder="نام محصول"></label><label>قیمت فروش<input type="number" name="price" min="0" required placeholder="تومان"></label><label>دسته‌بندی<select name="category_id"><option value="">بدون دسته‌بندی</option>{% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label><label>لینک خرید <small>(اختیاری)</small><input name="url" type="url" placeholder="https://..."></label><label class="wide">توضیحات<textarea name="description" rows="3"></textarea></label><label>تصویر<input type="file" name="image" accept=".jpg,.jpeg,.png,.webp,.gif"></label><label class="seller-check"><input type="checkbox" name="in_stock" value="1" checked> موجود است</label></div>
+        <div class="seller-form-grid"><label>نام محصول<input name="name" required placeholder="نام محصول"></label><label>قیمت فروش<input type="number" name="price" min="0" required placeholder="تومان"></label><label>دسته‌بندی<select name="category_id"><option value="">بدون دسته‌بندی</option>{% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+          <label class="wide">ویژگی‌های تخصصی دسته
+            <div id="seller-category-attributes" class="seller-category-attributes"><small>ابتدا دسته‌بندی محصول را انتخاب کن.</small></div>
+          </label>
+          <input type="hidden" name="attributes_json" id="seller-attributes-json" value="{}"><label>لینک خرید <small>(اختیاری)</small><input name="url" type="url" placeholder="https://..."></label><label class="wide">توضیحات<textarea name="description" rows="3"></textarea></label><label>تصویر<input type="file" name="image" accept=".jpg,.jpeg,.png,.webp,.gif"></label><label class="seller-check"><input type="checkbox" name="in_stock" value="1" checked> موجود است</label></div>
         <button class="merchant-primary" type="submit">انتشار محصول در فروشگاه <i class="fa-solid fa-arrow-left"></i></button>
       </form>
       <form id="bulk-actions" method="post" action="{{ url_for('seller_bulk_stock') }}" class="km2-actions" style="margin:16px 0"><button class="km2-btn" name="action" value="on" type="submit">فعال‌کردن موجودی انتخاب‌شده</button><button class="km2-btn" name="action" value="off" type="submit">غیرفعال‌کردن موجودی انتخاب‌شده</button></form>
@@ -22,6 +26,47 @@
     <section id="store-settings" class="seller-panel"><div class="seller-panel-head"><div><span class="merchant-kicker">STORE</span><h2>مشخصات فروشگاه</h2></div></div><form method="post" action="{{ url_for('seller_store_save') }}" enctype="multipart/form-data" class="seller-form-grid"><label>نام فروشگاه<input name="name" value="{{ store.name }}" required></label><label>وب‌سایت<input type="url" name="website" value="{{ store.website or '' }}"></label><label>لوگو<input type="file" name="logo" accept=".jpg,.jpeg,.png,.webp,.gif"></label><div><button class="merchant-primary" type="submit">ذخیره تغییرات</button></div></form></section>
   </main>
 </div>
+<script>
+(function () {
+  const categoryProfiles = {{ category_profiles|default({})|tojson }};
+  const categorySelect = document.querySelector('.seller-product-form select[name="category_id"]');
+  const fields = document.getElementById('seller-category-attributes');
+  const hidden = document.getElementById('seller-attributes-json');
+  if (!categorySelect || !fields || !hidden) return;
+  function renderCategoryFields() {
+    const profile = categoryProfiles[categorySelect.value];
+    fields.replaceChildren();
+    if (!profile || !Array.isArray(profile.facets) || !profile.facets.length) {
+      fields.textContent = 'برای این دسته ویژگی تخصصی تعریف نشده است.';
+      hidden.value = '{}';
+      return;
+    }
+    profile.facets.forEach(function (facet) {
+      const label = document.createElement('label');
+      label.textContent = facet.label;
+      const select = document.createElement('select');
+      select.dataset.facetKey = facet.key;
+      const empty = document.createElement('option');
+      empty.value = ''; empty.textContent = 'انتخاب کنید';
+      select.appendChild(empty);
+      (facet.options || []).forEach(function (option) {
+        const node = document.createElement('option');
+        node.value = option; node.textContent = option; select.appendChild(node);
+      });
+      label.appendChild(select); fields.appendChild(label);
+    });
+    fields.addEventListener('change', function () {
+      const data = {};
+      fields.querySelectorAll('select[data-facet-key]').forEach(function (select) {
+        if (select.value) data[select.dataset.facetKey] = select.value;
+      });
+      hidden.value = JSON.stringify(data);
+    }, { once: true });
+  }
+  categorySelect.addEventListener('change', renderCategoryFields);
+  renderCategoryFields();
+})();
+</script>
 <script>
 document.getElementById('bulk-actions')?.addEventListener('submit', function () {
   this.querySelectorAll('input[name="product_id"]').forEach(function (node) { node.remove(); });

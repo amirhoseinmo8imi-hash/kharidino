@@ -69,3 +69,24 @@
 }
 @media(max-width:380px){.kh-dk-promo{grid-template-columns:1fr}.kh-dk-promo-art{display:none}.kh-dk-promo h1{font-size:21px}}
 @media(prefers-reduced-motion:reduce){.kh-dk-category-rail>a{transition:none}}
+
+/* Recently viewed products */
+.kh-recently-viewed{margin:18px 0 24px;padding:17px;border:1px solid #eceef2;border-radius:20px;background:#fff}
+.kh-recent-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.kh-recent-head span{display:block;color:#8b93a0;font-size:10px;font-weight:800}
+.kh-recent-head h2{margin:3px 0 0;color:#242b36;font-size:18px;font-weight:950}
+.kh-recent-clear{border:0;background:transparent;color:#7a8492;font:inherit;font-size:11px;cursor:pointer}
+.kh-recent-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kh-recent-card{display:flex;min-width:0;align-items:center;gap:10px;padding:10px;border:1px solid #eff0f3;border-radius:13px;color:#303744;text-decoration:none;transition:border-color .15s,transform .15s}
+.kh-recent-card:hover{border-color:#e83e62;transform:translateY(-1px)}
+.kh-recent-card>img,.kh-recent-placeholder{width:58px;height:58px;flex:0 0 58px;object-fit:contain;border-radius:10px;background:#f6f7f9}
+.kh-recent-placeholder{display:grid;place-items:center;color:#aab1bb;font-size:27px}
+.kh-recent-info{display:flex;min-width:0;flex-direction:column;gap:4px}
+.kh-recent-info strong{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:11px;line-height:1.6}
+.kh-recent-info small{color:#8b93a0;font-size:9px}
+.kh-recent-info b{color:#d83257;font-size:10px}
+.kh-modern-dark .kh-recently-viewed{background:#202a37;border-color:#354252}
+.kh-modern-dark .kh-recent-head h2,.kh-modern-dark .kh-recent-card{color:#edf1f5}
+.kh-modern-dark .kh-recent-card{border-color:#354252}
+.kh-modern-dark .kh-recent-card>img,.kh-modern-dark .kh-recent-placeholder{background:#2b3747}
+@media(max-width:720px){.kh-recently-viewed{padding:12px;border-radius:16px}.kh-recent-head h2{font-size:15px}.kh-recent-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kh-recent-card{padding:8px;gap:8px}.kh-recent-card>img,.kh-recent-placeholder{width:48px;height:48px;flex-basis:48px}.kh-recent-info strong{font-size:10px}}

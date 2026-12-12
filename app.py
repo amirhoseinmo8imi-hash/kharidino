@@ -3150,6 +3150,7 @@ def category(category_id):
         min_price, max_price = max_price, min_price
 
     category_profile = get_category_profile(cat.name)
+    from merchant_marketplace import SellerProductAttributes
     selected_facets = {}
     facet_filters = []
     for facet in category_profile["facets"]:
@@ -3160,6 +3161,7 @@ def category(category_id):
             facet_filters.append(db.or_(
                 Product.name.ilike(pattern),
                 Product.description.ilike(pattern),
+                Product.seller_attributes.has(SellerProductAttributes.attributes_json.ilike(pattern)),
                 Product.barcode_records.any(ProductBarcode.attributes_json.ilike(pattern)),
             ))
 

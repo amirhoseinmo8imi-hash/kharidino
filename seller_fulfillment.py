@@ -5,6 +5,7 @@ from app import app, db, Order, utcnow
 from merchant_marketplace import seller_required, _seller_account
 from merchant_marketplace_v2 import SellerOrder, SellerLedger, sync_master_order_status
 from marketplace_ultimate import Shipment
+from shipping_carriers import resolve_carrier, carrier_options
 
 
 FLOW = {
@@ -32,6 +33,12 @@ def _refresh_delivery_state(seller_order):
     elif any(x.status in {"shipped", "in_transit"} for x in shipments):
         if seller_order.status in {"new", "confirmed", "preparing"}:
             seller_order.status = "shipped"
+
+
+@app.get("/api/seller/shipping-carriers")
+@seller_required
+def seller_shipping_carriers():
+    return jsonify({"ok": True, "items": carrier_options()})
 
 
 @app.get("/api/seller/shipments")
@@ -63,9 +70,10 @@ def seller_create_shipment():
     if not seller_order:
         abort(404)
     tracking = str(data.get("tracking_code") or "").strip()[:120]
-    carrier = str(data.get("carrier") or "").strip()[:80]
-    if not carrier or not tracking:
-        abort(400, description="شرکت حمل و کد رهگیری الزامی است.")
+    carrier_record = resolve_carrier(data.get("carrier"))
+    if not carrier_record or not tracking:
+        abort(400, description="شرکت حمل معتبر و کد رهگیری الزامی است.")
+    carrier = carrier_record["label"]
     existing = Shipment.query.filter_by(seller_order_id=seller_order.id).first()
     if existing:
         abort(409, description="برای این سفارش قبلاً مرسوله ثبت شده است.")

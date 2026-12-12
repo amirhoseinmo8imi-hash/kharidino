@@ -204,6 +204,7 @@
   <a class="mobile-nav-item{% if request.endpoint in ['catalog_products','category'] %} is-active{% endif %}" href="{{ url_for('catalog_products') }}" aria-label="دسته‌بندی"><i class="fa-solid fa-grid-2"></i><span>دسته‌بندی</span></a>
   <button type="button" class="mobile-nav-item" data-focus-search aria-label="جستجو"><i class="fa-solid fa-magnifying-glass"></i><span>جستجو</span></button>
 </nav>
+<button type="button" class="kh-settings-trigger" data-preferences-open aria-controls="kh-preferences-panel" aria-label="باز کردن تنظیمات خریدینو"><i class="fa-solid fa-sliders"></i></button>
 <aside class="kh-preferences-panel" id="kh-preferences-panel" role="dialog" aria-modal="true" aria-labelledby="kh-preferences-title" hidden>
   <div class="kh-preferences-backdrop" data-preferences-close></div>
   <section class="kh-preferences-card">

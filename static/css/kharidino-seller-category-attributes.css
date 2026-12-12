@@ -1,0 +1,5 @@
+.seller-category-attributes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border:1px solid #e6eaf0;border-radius:12px;background:#fafbfc}
+.seller-category-attributes>small{grid-column:1/-1;color:#788392;font-size:11px}
+.seller-category-attributes label{display:flex;flex-direction:column;gap:5px;color:#4b5664;font-size:11px;font-weight:800}
+.seller-category-attributes select{width:100%;min-height:38px;padding:7px 9px;border:1px solid #dfe4ea;border-radius:8px;background:#fff;color:#303b48;font:inherit;font-weight:500}
+@media(max-width:620px){.seller-category-attributes{grid-template-columns:1fr}}

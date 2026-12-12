@@ -29,6 +29,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from dotenv import load_dotenv
+from category_taxonomy import get_category_profile
 
 
 # Load local .env before any SMTP/payment configuration is read.
@@ -3148,6 +3149,22 @@ def category(category_id):
     if min_price and max_price and min_price > max_price:
         min_price, max_price = max_price, min_price
 
+    category_profile = get_category_profile(cat.name)
+    from merchant_marketplace import SellerProductAttributes
+    selected_facets = {}
+    facet_filters = []
+    for facet in category_profile["facets"]:
+        value = (request.args.get("facet_" + facet["key"]) or "").strip()[:100]
+        if value and value in facet["options"]:
+            selected_facets[facet["key"]] = value
+            pattern = f"%{value}%"
+            facet_filters.append(db.or_(
+                Product.name.ilike(pattern),
+                Product.description.ilike(pattern),
+                Product.seller_attributes.has(SellerProductAttributes.attributes_json.ilike(pattern)),
+                Product.barcode_records.any(ProductBarcode.attributes_json.ilike(pattern)),
+            ))
+
     # Preload offers and their stores in two bounded queries. Without this,
     # rendering and sorting a category with many products causes N+1 SQLite reads.
     query = Product.query.options(
@@ -3165,6 +3182,9 @@ def category(category_id):
                 Product.description.ilike(needle),
             )
         )
+
+    for facet_filter in facet_filters:
+        query = query.filter(facet_filter)
 
     products = query.all()
     selected_store = db.session.get(Store, int(store_id)) if store_id.isdigit() else None
@@ -3226,6 +3246,8 @@ def category(category_id):
         max_price=max_price,
         store_options=store_options,
         lowest_price=lowest_price,
+        category_profile=category_profile,
+        selected_facets=selected_facets,
     )
 
 
@@ -3267,6 +3289,43 @@ def remove_price_alert(product_id):
         db.session.commit()
     flash("هشدار قیمت غیرفعال شد.", "success")
     return redirect(url_for("product_detail", product_id=product_id) + "#price-alert")
+
+
+@app.get("/api/catalog/recently-viewed")
+def api_recently_viewed():
+    """Return a small, public card payload for recently viewed active products."""
+    raw_ids = (request.args.get("ids") or "").split(",")
+    product_ids = []
+    for raw_id in raw_ids[:8]:
+        try:
+            product_id = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        if product_id > 0 and product_id not in product_ids:
+            product_ids.append(product_id)
+
+    if not product_ids:
+        return jsonify({"items": []})
+
+    found = Product.query.filter(
+        Product.id.in_(product_ids),
+        Product.active.is_(True),
+    ).all()
+    by_id = {product.id: product for product in found}
+    items = []
+    for product_id in product_ids:
+        product = by_id.get(product_id)
+        if not product:
+            continue
+        items.append({
+            "id": product.id,
+            "name": product.name,
+            "price": int(lowest_price(product) or 0),
+            "image": url_for("static", filename=product.image) if product.image else "",
+            "url": url_for("product_detail", product_id=product.id),
+            "category": product.category.name if product.category else "",
+        })
+    return jsonify({"items": items})
 
 
 # =========================================================
@@ -3982,6 +4041,20 @@ def profile():
 
     return render_template(
         "profile.html"
+    )
+
+
+@app.get("/settings")
+def settings_centre():
+    """Standalone app settings; visual preferences are available to guests too."""
+    preference = (
+        get_notification_preference(session["user_id"])
+        if session.get("user_id")
+        else None
+    )
+    return render_template(
+        "settings_centre.html",
+        notification_preference=preference,
     )
 
 

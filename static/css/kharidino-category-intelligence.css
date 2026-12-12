@@ -1,0 +1,18 @@
+/* Category-aware discovery: Kharidino's own adaptive filters and tools. */
+.kh-category-specific-filters{margin:14px 0;padding:13px;border:1px solid #e8ebef;border-radius:13px;background:#fafbfc}
+.kh-category-specific-filters>strong{display:block;color:#202936;font-size:12px;font-weight:900}
+.kh-category-specific-filters>p{margin:5px 0 11px;color:#7a8491;font-size:10px}
+.kh-category-specific-filters label{display:block;margin:9px 0;color:#46515e;font-size:10px;font-weight:800}
+.kh-category-specific-filters select{display:block;width:100%;min-height:37px;margin-top:5px;padding:7px 9px;border:1px solid #dfe4ea;border-radius:8px;background:#fff;color:#303b48;font:inherit;font-weight:500}
+.kh-category-tools{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin:0 0 15px;padding:14px 16px;border:1px solid #e8ebef;border-radius:14px;background:linear-gradient(120deg,#fff,#fafbff)}
+.kh-category-tools>div:first-child{display:flex;flex-direction:column;gap:4px;flex:0 0 auto}
+.kh-category-tools small{color:#8a93a0;font-size:9px;font-weight:800}
+.kh-category-tools strong{color:#222b37;font-size:12px}
+.kh-category-tool-list{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px}
+.kh-category-tool-list span{display:inline-flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid #e9edf1;border-radius:9px;background:#fff;color:#56616f;font-size:9px}
+.kh-category-tool-list i{color:#159b70}
+.kh-modern-dark .kh-category-specific-filters,.kh-modern-dark .kh-category-tools{background:#202a37;border-color:#354252}
+.kh-modern-dark .kh-category-specific-filters>strong,.kh-modern-dark .kh-category-tools strong{color:#f0f3f7}
+.kh-modern-dark .kh-category-specific-filters label{color:#d6dde7}
+.kh-modern-dark .kh-category-specific-filters select,.kh-modern-dark .kh-category-tool-list span{background:#18212d;border-color:#354252;color:#e4e9ef}
+@media(max-width:760px){.kh-category-tools{display:block;padding:12px}.kh-category-tool-list{justify-content:flex-start;margin-top:10px}.kh-category-tool-list span{font-size:8px}.kh-category-specific-filters{padding:10px}}

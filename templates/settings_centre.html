@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}تنظیمات خریدینو | {{ site_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-settings-page.css', v='2026-12-12-1') }}">{% endblock %}
+{% block content %}
+<main class="kh-settings-page" dir="rtl">
+  <header class="kh-settings-hero">
+    <div class="kh-settings-hero-icon"><i class="fa-solid fa-sliders"></i></div>
+    <div><span>KHARIDINO CONTROL CENTRE</span><h1>تنظیمات خریدینو</h1><p>ظاهر، حساب کاربری، اعلان‌ها و تجربه استفاده از برنامه را یکجا مدیریت کن.</p></div>
+  </header>
+  <div class="kh-settings-layout">
+    <aside class="kh-settings-sidebar" aria-label="دسته‌های تنظیمات">
+      <a class="is-current" href="#appearance"><i class="fa-solid fa-palette"></i> ظاهر برنامه</a>
+      <a href="#account"><i class="fa-regular fa-user"></i> حساب کاربری</a>
+      <a href="#notifications"><i class="fa-regular fa-bell"></i> اعلان‌ها</a>
+      <a href="#privacy"><i class="fa-solid fa-shield-halved"></i> امنیت و حریم خصوصی</a>
+      <a href="#storage"><i class="fa-solid fa-database"></i> حافظه و داده‌ها</a>
+      <a href="#help"><i class="fa-solid fa-circle-question"></i> راهنما و پشتیبانی</a>
+    </aside>
+    <div class="kh-settings-content">
+      <section class="kh-settings-section" id="appearance">
+        <div class="kh-settings-section-head"><div><span>PERSONALIZATION</span><h2>ظاهر و شخصی‌سازی</h2><p>نمای خریدینو را مطابق سلیقه و دستگاهت تنظیم کن.</p></div><i class="fa-solid fa-palette"></i></div>
+        <div class="kh-settings-field"><div><strong>پوسته برنامه</strong><small>روشن، تاریک یا هماهنگ با تنظیم دستگاه</small></div><div class="kh-settings-theme">
+          <button type="button" data-pref-theme="light"><i class="fa-solid fa-sun"></i><span>روشن</span></button>
+          <button type="button" data-pref-theme="dark"><i class="fa-solid fa-moon"></i><span>تاریک</span></button>
+          <button type="button" data-pref-theme="system"><i class="fa-solid fa-circle-half-stroke"></i><span>خودکار</span></button>
+        </div></div>
+        <div class="kh-settings-field"><div><strong>زبان برنامه</strong><small>زبان رابط و منوهای مشترک</small></div><select data-pref-language aria-label="زبان برنامه"><option value="fa">فارسی</option><option value="en">English</option></select></div>
+        <div class="kh-settings-field"><div><strong>نوع فونت</strong><small>انتخاب فونت مناسب خواندن</small></div><select data-pref-font aria-label="نوع فونت"><option value="system">پیش‌فرض دستگاه</option><option value="tahoma">Tahoma</option><option value="arial">Arial</option></select></div>
+        <div class="kh-settings-field kh-settings-field-stack"><div class="kh-settings-field-title"><strong>اندازه نوشته</strong><output data-pref-size-label>۱۰۰٪</output></div><input type="range" min="90" max="120" step="5" value="100" data-pref-size aria-label="اندازه نوشته"><div class="kh-settings-range-label"><span>کوچک</span><span>بزرگ</span></div></div>
+        <label class="kh-settings-switch"><span><strong>نمای فشرده</strong><small>کاهش فاصله کارت‌ها و بخش‌ها</small></span><input type="checkbox" data-pref-compact></label>
+        <label class="kh-settings-switch"><span><strong>کاهش انیمیشن</strong><small>حرکت کمتر در صفحه‌ها و منوها</small></span><input type="checkbox" data-pref-motion></label>
+      </section>
+      <section class="kh-settings-section" id="account">
+        <div class="kh-settings-section-head"><div><span>YOUR ACCOUNT</span><h2>حساب کاربری</h2><p>اطلاعات و فعالیت‌های حساب خودت را مدیریت کن.</p></div><i class="fa-regular fa-user"></i></div>
+        {% if current_user %}
+        <div class="kh-settings-account"><div class="kh-settings-avatar"><i class="fa-solid fa-user"></i></div><div><strong>{{ current_user.name }}</strong><small>{{ current_user.email }}</small></div><span class="kh-settings-account-state">حساب فعال</span></div>
+        <div class="kh-settings-links">
+          <a href="{{ url_for('profile') }}"><i class="fa-regular fa-id-card"></i><span><strong>پروفایل من</strong><small>اطلاعات شخصی و مشخصات حساب</small></span><i class="fa-solid fa-chevron-left"></i></a>
+          <a href="{{ url_for('profile_settings') }}"><i class="fa-solid fa-key"></i><span><strong>ایمیل و رمز عبور</strong><small>تغییر ایمیل و مدیریت رمز عبور</small></span><i class="fa-solid fa-chevron-left"></i></a>
+          <a href="{{ url_for('my_orders') }}"><i class="fa-solid fa-box"></i><span><strong>سفارش‌های من</strong><small>پیگیری و سوابق خرید</small></span><i class="fa-solid fa-chevron-left"></i></a>
+          <a href="{{ url_for('favorites') }}"><i class="fa-regular fa-heart"></i><span><strong>علاقه‌مندی‌ها</strong><small>کالاهای ذخیره‌شده</small></span><i class="fa-solid fa-chevron-left"></i></a>
+        </div>
+        {% else %}
+        <div class="kh-settings-login"><i class="fa-solid fa-user-lock"></i><div><strong>برای مدیریت حساب وارد شو</strong><small>تنظیمات ظاهری بدون ورود هم روی همین دستگاه ذخیره می‌شوند.</small></div><a href="{{ url_for('login') }}">ورود / ثبت‌نام</a></div>
+        {% endif %}
+      </section>
+      <section class="kh-settings-section" id="notifications">
+        <div class="kh-settings-section-head"><div><span>NOTIFICATION CONTROL</span><h2>مرکز تنظیم اعلان‌ها</h2><p>نوع اعلان‌هایی را که می‌خواهی دریافت کنی انتخاب کن.</p></div><i class="fa-regular fa-bell"></i></div>
+        {% if current_user and notification_preference %}
+        {% for key,label,description,field in [
+          ('orders','وضعیت سفارش‌ها','ثبت، آماده‌سازی، ارسال و تحویل سفارش','orders_enabled'),
+          ('chats','پیام‌ها و گفت‌وگوها','پیام‌های تازه در چت‌ها','chats_enabled'),
+          ('offers','تخفیف‌ها و پیشنهادها','پیشنهادهای ویژه و تخفیف‌ها','offers_enabled'),
+          ('price','تغییر قیمت کالاها','کاهش یا تغییر قیمت کالاهای دنبال‌شده','price_enabled'),
+          ('security','امنیت حساب','ورودها و رویدادهای امنیتی','security_enabled'),
+          ('system','اطلاعیه‌های خریدینو','خبرها و اطلاعیه‌های سامانه','system_enabled')
+        ] %}
+        <label class="kh-settings-switch"><span><strong>{{ label }}</strong><small>{{ description }}</small></span><input type="checkbox" data-notification-pref="{{ key }}" {% if notification_preference|attr(field) %}checked{% endif %}></label>
+        {% endfor %}
+        <div class="kh-settings-quiet"><strong>ساعات سکوت</strong><small>برای مدیریت اعلان‌های Push در نسخه‌های پشتیبانی‌شده</small><label class="kh-settings-switch"><span>فعال‌سازی ساعات سکوت</span><input type="checkbox" data-notification-pref="quiet_enabled" {% if notification_preference.quiet_enabled %}checked{% endif %}></label><div class="kh-settings-time"><label>از <input type="time" data-notification-pref="quiet_start" value="{{ notification_preference.quiet_start }}"></label><label>تا <input type="time" data-notification-pref="quiet_end" value="{{ notification_preference.quiet_end }}"></label></div></div>
+        <div class="kh-settings-actions"><button type="button" class="kh-settings-primary" data-notification-save>ذخیره تنظیم اعلان‌ها</button><span data-notification-save-status role="status"></span><a href="{{ url_for('notifications_page') }}">رفتن به مرکز اعلان‌ها</a></div>
+        {% else %}
+        <div class="kh-settings-login"><i class="fa-regular fa-bell"></i><div><strong>تنظیم اعلان‌ها با حساب کاربری فعال می‌شود</strong><small>برای مدیریت اعلان‌های سفارش، پیام و امنیت وارد حساب شو.</small></div><a href="{{ url_for('login') }}">ورود</a></div>
+        {% endif %}
+        <div class="kh-settings-chat"><strong>تنظیمات چت</strong><label class="kh-settings-switch"><span><strong>ارسال پیام با Enter</strong><small>با Shift + Enter خط جدید بنویس</small></span><input type="checkbox" data-chat-enter></label><label class="kh-settings-switch"><span><strong>اعلان پیام جدید</strong><small>در صورت اجازه مرورگر</small></span><input type="checkbox" data-chat-notify></label><label class="kh-settings-switch"><span><strong>صدای دریافت پیام</strong><small>صدای کوتاه هنگام دریافت پیام</small></span><input type="checkbox" data-chat-sound></label><label class="kh-settings-switch"><span><strong>حباب جمع‌وجور چت</strong><small>نمایش فشرده پیام‌ها</small></span><input type="checkbox" data-chat-compact></label></div>
+      </section>
+      <section class="kh-settings-section" id="privacy">
+        <div class="kh-settings-section-head"><div><span>SECURITY & PRIVACY</span><h2>امنیت و حریم خصوصی</h2><p>دسترسی‌ها و اطلاعات حساس حساب را با دقت مدیریت کن.</p></div><i class="fa-solid fa-shield-halved"></i></div>
+        <div class="kh-settings-links">
+          <a href="{{ url_for('profile_settings') if current_user else url_for('login') }}"><i class="fa-solid fa-lock"></i><span><strong>مدیریت رمز عبور</strong><small>تغییر رمز از مسیر امن حساب</small></span><i class="fa-solid fa-chevron-left"></i></a>
+          <a href="{{ url_for('about') }}"><i class="fa-solid fa-file-contract"></i><span><strong>قوانین و حریم خصوصی</strong><small>مطالعه شرایط استفاده از خریدینو</small></span><i class="fa-solid fa-chevron-left"></i></a>
+        </div>
+        <p class="kh-settings-note">اطلاعات سفارش‌ها و حساب کاربری با پاک‌سازی حافظه موقت مرورگر حذف نمی‌شوند.</p>
+      </section>
+      <section class="kh-settings-section" id="storage">
+        <div class="kh-settings-section-head"><div><span>DEVICE STORAGE</span><h2>حافظه و داده‌های دستگاه</h2><p>وضعیت فضای ذخیره‌سازی محلی برنامه را ببین.</p></div><i class="fa-solid fa-database"></i></div>
+        <div class="kh-settings-storage"><div><strong>فضای استفاده‌شده</strong><span data-storage-value>در حال بررسی…</span></div><progress data-storage-bar max="100" value="0"></progress><p>پاک‌سازی فقط کش موقت خریدینو را حذف می‌کند؛ اطلاعات حساب، سفارش‌ها و پیام‌ها دست‌نخورده می‌مانند.</p><button type="button" data-storage-clear>پاک‌سازی حافظه موقت</button></div>
+      </section>
+      <section class="kh-settings-section" id="help">
+        <div class="kh-settings-section-head"><div><span>HELP & SUPPORT</span><h2>راهنما و پشتیبانی</h2><p>راه‌های ارتباط و اطلاعات برنامه.</p></div><i class="fa-solid fa-circle-question"></i></div>
+        <div class="kh-settings-links">
+          <a href="{{ url_for('contact') }}"><i class="fa-solid fa-headset"></i><span><strong>پشتیبانی خریدینو</strong><small>ارسال درخواست و ارتباط با ما</small></span><i class="fa-solid fa-chevron-left"></i></a>
+          <a href="{{ url_for('about') }}"><i class="fa-regular fa-circle-info"></i><span><strong>درباره خریدینو</strong><small>معرفی امکانات و خدمات</small></span><i class="fa-solid fa-chevron-left"></i></a>
+        </div>
+        <p class="kh-settings-version">خریدینو · نسخه وب و اپلیکیشن مستقل</p>
+      </section>
+      <div class="kh-settings-bottom"><button type="button" data-pref-reset>بازنشانی تنظیمات ظاهری</button><span>تغییرات ظاهری روی همین دستگاه ذخیره می‌شوند.</span></div>
+    </div>
+  </div>
+</main>
+{% endblock %}

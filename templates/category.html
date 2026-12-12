@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ category.name }} | {{ site_name }}{% endblock %}
 {% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-category-intelligence.css', v='2026-12-12-1') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-digikala-final.css', v='2026-09-25-1') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-catalog-pro-2026.css', v='2026-10-04-1') }}">
 {% endblock %}
@@ -34,6 +35,22 @@
           <label>حداقل قیمت<input type="number" name="min_price" min="0" value="{{ min_price|default(0) }}" placeholder="تومان"></label>
           <label>حداکثر قیمت<input type="number" name="max_price" min="0" value="{{ max_price|default(0) }}" placeholder="تومان"></label>
         </div>
+        {% if category_profile|default(None) and category_profile.facets %}
+        <div class="kh-category-specific-filters">
+          <strong><i class="fa-solid fa-wand-magic-sparkles"></i> فیلترهای تخصصی {{ category_profile.title }}</strong>
+          <p>ویژگی‌های مرتبط با همین گروه کالا</p>
+          {% for facet in category_profile.facets %}
+          <label>{{ facet.label }}
+            <select name="facet_{{ facet.key }}">
+              <option value="">همه موارد</option>
+              {% for option in facet.options %}
+              <option value="{{ option }}" {% if selected_facets|default({}).get(facet.key) == option %}selected{% endif %}>{{ option }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          {% endfor %}
+        </div>
+        {% endif %}
         <label>وضعیت کالا
           <select name="stock"><option value="">همه</option><option value="available" {% if stock|default("")=="available" %}selected{% endif %}>فقط موجود</option><option value="unavailable" {% if stock|default("")=="unavailable" %}selected{% endif %}>ناموجود</option></select>
         </label>
@@ -50,6 +67,12 @@
       </form>
     </aside>
     <section class="kdg-category-products">
+      {% if category_profile|default(None) and category_profile.tools %}
+      <section class="kh-category-tools" aria-label="امکانات تخصصی دسته">
+        <div><small>تجربه اختصاصی خریدینو</small><strong>ابزارهای انتخاب {{ category_profile.title }}</strong></div>
+        <div class="kh-category-tool-list">{% for tool in category_profile.tools %}<span><i class="fa-solid fa-check"></i>{{ tool }}</span>{% endfor %}</div>
+      </section>
+      {% endif %}
       <div class="kdg-results-head"><strong>{{ products|length }} محصول</strong><span>مقایسه قیمت و پیشنهاد فروشگاه‌ها</span></div>
       <div class="kdg-products">
         {% for product in products %}

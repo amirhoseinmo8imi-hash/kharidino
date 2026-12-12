@@ -49,5 +49,5 @@ html[dir="ltr"] .kh-preferences-card{animation-name:khPrefInLtr}
 @keyframes khPrefInLtr{from{transform:translateX(22px);opacity:.5}to{transform:translateX(0);opacity:1}}
 body.kh-chat-compact .vehicle-chat-message{max-width:76%;padding:8px 11px;margin-block:5px}
 body.kh-chat-compact .vehicle-chat-messages{gap:5px}
-@media(max-width:720px){.kh-preferences-card{width:100%;max-width:none}.kh-preferences-head{padding:18px}.kh-pref-content{padding:0 18px 22px}.kh-app-bottom-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}.kh-app-bottom-nav .mobile-nav-item{font-size:9px}}
+@media(max-width:720px){.kh-preferences-card{width:100%;max-width:none}.kh-preferences-head{padding:18px}.kh-pref-content{padding:0 18px 22px}.kh-app-bottom-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}.kh-app-bottom-nav .mobile-nav-item{font-size:9px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}

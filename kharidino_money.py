@@ -17,6 +17,7 @@ class MoneyInputError(ValueError):
 
 
 _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+_PERSIAN_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 _CURRENCY_TOKENS = {
     "تومانى": "toman",
     "تومان": "toman",
@@ -122,5 +123,5 @@ def format_toman(amount_toman: int, *, persian_digits: bool = True, unit: bool =
         raise MoneyInputError("مبلغ ذخیره‌شده باید عدد صحیح نامنفی به تومان باشد.")
     result = f"{amount_toman:,}"
     if persian_digits:
-        result = result.translate(_DIGITS)
+        result = result.translate(_PERSIAN_DIGITS)
     return result + (" تومان" if unit else "")

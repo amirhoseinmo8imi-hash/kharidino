@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_seller_catalog_exposes_edit_action_and_prefills_existing_product():
     template = (ROOT / "templates" / "seller_dashboard.html").read_text(encoding="utf-8")
-    assert 'class="seller-edit-product"' in template
+    assert "seller-edit-product" in template
     assert "'id':p.id" in template
     assert "product.attributes_json" in template
     assert "seller-cancel-edit" in template

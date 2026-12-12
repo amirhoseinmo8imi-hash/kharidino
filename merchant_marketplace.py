@@ -7,6 +7,8 @@ from functools import wraps
 
 from flask import abort, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import generate_password_hash
+import json
+from category_taxonomy import get_category_profile
 
 from app import (
     app, db, User, Store, Product, Offer, Category,
@@ -36,6 +38,18 @@ class SellerProduct(db.Model):
     store = db.relationship("Store", backref=db.backref("seller_products", lazy=True))
     product = db.relationship("Product", backref=db.backref("seller_links", lazy=True))
 
+
+
+class SellerProductAttributes(db.Model):
+    """Structured, seller-supplied category attributes for catalog filtering."""
+    __tablename__ = "kharidino_seller_product_attributes"
+    id = db.Column(db.Integer, primary_key=True)
+    product_id = db.Column(db.Integer, db.ForeignKey("product.id"), nullable=False, unique=True, index=True)
+    store_id = db.Column(db.Integer, db.ForeignKey("store.id"), nullable=False, index=True)
+    attributes_json = db.Column(db.Text, nullable=False, default="{}")
+    updated_at = db.Column(db.DateTime, server_default=db.func.now(), onupdate=db.func.now(), nullable=False)
+    product = db.relationship("Product", backref=db.backref("seller_attributes", uselist=False, cascade="all, delete-orphan"))
+    store = db.relationship("Store")
 
 def _seller_account(user_id=None):
     uid = user_id or session.get("user_id")
@@ -184,9 +198,10 @@ def seller_dashboard():
         .all()
     )
     stats = {"products": len(products), "offers": len(offers), "in_stock": sum(1 for o in offers if o.in_stock), "orders": len(order_items)}
+    category_profiles = {str(item.id): get_category_profile(item.name) for item in categories}
     return render_template("seller_dashboard.html", account=account, store=account.store, products=products,
                            offers=offers, order_items=order_items, stats=stats, categories=categories,
-                           lowest_price=lowest_price)
+                           category_profiles=category_profiles, lowest_price=lowest_price)
 
 
 @app.post("/seller/store/save")
@@ -241,6 +256,30 @@ def seller_product_save():
         db.session.add(product); db.session.flush(); db.session.add(SellerProduct(store_id=account.store_id, product_id=product.id))
     product.name, product.description, product.price = name, description, price
     product.category_id, product.active = (category.id if category else None), True
+    raw_attributes = request.form.get("attributes_json", "{}")
+    try:
+        submitted_attributes = json.loads(raw_attributes or "{}")
+        if not isinstance(submitted_attributes, dict):
+            raise ValueError("ساختار ویژگی‌ها نامعتبر است.")
+        profile = get_category_profile(category.name) if category else get_category_profile("")
+        allowed = {facet["key"]: set(facet["options"]) for facet in profile["facets"]}
+        clean_attributes = {}
+        for key, value in submitted_attributes.items():
+            if key in allowed and isinstance(value, str) and value in allowed[key]:
+                clean_attributes[key] = value
+        attribute_row = SellerProductAttributes.query.filter_by(product_id=product.id).first()
+        if clean_attributes:
+            if not attribute_row:
+                attribute_row = SellerProductAttributes(product_id=product.id, store_id=account.store_id)
+                db.session.add(attribute_row)
+            attribute_row.store_id = account.store_id
+            attribute_row.attributes_json = json.dumps(clean_attributes, ensure_ascii=False)
+        elif attribute_row and attribute_row.store_id == account.store_id:
+            db.session.delete(attribute_row)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        db.session.rollback()
+        flash("ویژگی‌های تخصصی محصول نامعتبر است.", "danger")
+        return redirect(url_for("seller_dashboard") + "#products")
     uploaded = request.files.get("image")
     if uploaded and uploaded.filename:
         old = product.image

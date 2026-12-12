@@ -1,11 +1,51 @@
 {% extends "base.html" %}
 {% block title %}{{ site_name }} | {{ site_tagline }}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-marketplace-redesign-2026.css', v='2026-09-26-1') }}">
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-digikala-inspired-home.css', v='2026-12-12-1') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-marketplace-redesign-2026.css', v='2026-09-26-1') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-digikala-final.css', v='2026-09-25-3') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/kharidino-marketplace-2026.css', v='2026-09-26-2') }}">
 {% endblock %}
 {% block content %}
 <div class="kdg-home">
+<div class="kh-dk-home" aria-label="صفحه اصلی خریدینو">
+  <div class="kh-dk-category-rail" aria-label="دسته‌بندی‌های سریع">
+    <a class="kh-dk-category-all" href="#categories"><span class="kh-dk-category-symbol"><i class="fa-solid fa-grip"></i></span><strong>همه دسته‌ها</strong></a>
+    {% for category in categories[:6] %}
+    <a href="{{ url_for('category', category_id=category.id) }}"><span class="kh-dk-category-symbol"><i class="fa-solid {{ category.icon or 'fa-box' }}"></i></span><strong>{{ category.name }}</strong></a>
+    {% endfor %}
+    <a href="{{ url_for('stores') }}"><span class="kh-dk-category-symbol"><i class="fa-solid fa-store"></i></span><strong>فروشگاه‌ها</strong></a>
+  </div>
+  <div class="kh-dk-search-row">
+    <form class="kh-dk-search" method="get" action="{{ url_for('home') }}" role="search">
+      <button type="submit" aria-label="جستجو"><i class="fa-solid fa-magnifying-glass"></i></button>
+      <input type="search" name="q" value="{{ q|default('') }}" placeholder="جستجو در خریدینو؛ کالا، برند یا فروشگاه..." autocomplete="off" aria-label="عبارت جستجو">
+      <button class="kh-dk-voice" type="button" data-voice-search aria-label="جستجوی صوتی" title="جستجوی صوتی"><i class="fa-solid fa-microphone"></i></button>
+    </form>
+    <a class="kh-dk-alert" href="{{ url_for('notifications_page') if current_user else url_for('login') }}" aria-label="اعلان‌ها"><i class="fa-regular fa-bell"></i></a>
+  </div>
+  <div class="kh-dk-promo">
+    <div class="kh-dk-promo-copy">
+      <span class="kh-dk-promo-kicker"><i class="fa-solid fa-wand-magic-sparkles"></i> خرید هوشمند با خریدینو</span>
+      <h1>قبل از خرید،<br><strong>بهترین انتخاب را پیدا کن.</strong></h1>
+      <p>قیمت‌ها و فروشگاه‌ها را مقایسه کن؛ با آگاهی بیشتر خرید کن.</p>
+      <div class="kh-dk-promo-actions"><a href="{{ url_for('compare') }}">مقایسه قیمت‌ها <i class="fa-solid fa-arrow-left"></i></a><a href="#offers">پیشنهادهای ویژه</a></div>
+    </div>
+    <div class="kh-dk-promo-art" aria-hidden="true">
+      <span class="kh-dk-orbit kh-dk-orbit-one"></span><span class="kh-dk-orbit kh-dk-orbit-two"></span>
+      <div class="kh-dk-promo-bag"><i class="fa-solid fa-bag-shopping"></i></div>
+      <span class="kh-dk-float kh-dk-float-one"><i class="fa-solid fa-tags"></i></span>
+      <span class="kh-dk-float kh-dk-float-two"><i class="fa-solid fa-scale-balanced"></i></span>
+    </div>
+  </div>
+  <div class="kh-dk-service-rail" aria-label="دسترسی سریع">
+    <a href="{{ url_for('compare') }}"><span class="kh-dk-service-icon kh-dk-service-red"><i class="fa-solid fa-scale-balanced"></i></span><strong>مقایسه قیمت</strong><small>انتخاب آگاهانه</small></a>
+    <a href="{{ url_for('stores') }}"><span class="kh-dk-service-icon kh-dk-service-orange"><i class="fa-solid fa-store"></i></span><strong>فروشگاه‌ها</strong><small>فروشندگان خریدینو</small></a>
+    <a href="{{ url_for('vehicles') }}"><span class="kh-dk-service-icon kh-dk-service-blue"><i class="fa-solid fa-car-side"></i></span><strong>بازار خودرو</strong><small>آگهی و وسایل نقلیه</small></a>
+    <a href="{{ url_for('cinema') }}"><span class="kh-dk-service-icon kh-dk-service-purple"><i class="fa-solid fa-clapperboard"></i></span><strong>سینما</strong><small>فیلم و سریال</small></a>
+    <a href="{{ url_for('seller_register') }}"><span class="kh-dk-service-icon kh-dk-service-green"><i class="fa-solid fa-shop"></i></span><strong>فروشنده شو</strong><small>ثبت فروشگاه</small></a>
+  </div>
+</div>
+
   <section class="kh-home-hero-pro" aria-label="معرفی خریدینو">
     <div class="kh-home-hero-pro-glow kh-home-hero-pro-glow-a"></div>
     <div class="kh-home-hero-pro-glow kh-home-hero-pro-glow-b"></div>

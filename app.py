@@ -3985,6 +3985,20 @@ def profile():
     )
 
 
+@app.get("/settings")
+def settings_centre():
+    """Standalone app settings; visual preferences are available to guests too."""
+    preference = (
+        get_notification_preference(session["user_id"])
+        if session.get("user_id")
+        else None
+    )
+    return render_template(
+        "settings_centre.html",
+        notification_preference=preference,
+    )
+
+
 @app.route("/profile/settings", methods=["GET", "POST"])
 @login_required
 def profile_settings():

@@ -29,6 +29,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from dotenv import load_dotenv
+from category_taxonomy import get_category_profile
 
 
 # Load local .env before any SMTP/payment configuration is read.
@@ -3148,6 +3149,20 @@ def category(category_id):
     if min_price and max_price and min_price > max_price:
         min_price, max_price = max_price, min_price
 
+    category_profile = get_category_profile(cat.name)
+    selected_facets = {}
+    facet_filters = []
+    for facet in category_profile["facets"]:
+        value = (request.args.get("facet_" + facet["key"]) or "").strip()[:100]
+        if value and value in facet["options"]:
+            selected_facets[facet["key"]] = value
+            pattern = f"%{value}%"
+            facet_filters.append(db.or_(
+                Product.name.ilike(pattern),
+                Product.description.ilike(pattern),
+                Product.barcode_records.any(ProductBarcode.attributes_json.ilike(pattern)),
+            ))
+
     # Preload offers and their stores in two bounded queries. Without this,
     # rendering and sorting a category with many products causes N+1 SQLite reads.
     query = Product.query.options(
@@ -3165,6 +3180,9 @@ def category(category_id):
                 Product.description.ilike(needle),
             )
         )
+
+    for facet_filter in facet_filters:
+        query = query.filter(facet_filter)
 
     products = query.all()
     selected_store = db.session.get(Store, int(store_id)) if store_id.isdigit() else None
@@ -3226,6 +3244,8 @@ def category(category_id):
         max_price=max_price,
         store_options=store_options,
         lowest_price=lowest_price,
+        category_profile=category_profile,
+        selected_facets=selected_facets,
     )
 
 

@@ -198,5 +198,9 @@ def get_category_profile(category_name):
                 if any(alias.casefold() in name for alias in aliases)), None)
     if key is None:
         key = "general"
-    profile = CATEGORY_PROFILES[key]
+    profile = dict(CATEGORY_PROFILES[key])
+    profile["facets"] = [
+        {"key": "subcategory", "label": "زیرشاخه تخصصی", "options": list(SUBCATEGORIES.get(key, SUBCATEGORIES["general"]))},
+        *profile["facets"],
+    ]
     return {"key": key, "subcategories": list(SUBCATEGORIES.get(key, SUBCATEGORIES["general"])), **profile}

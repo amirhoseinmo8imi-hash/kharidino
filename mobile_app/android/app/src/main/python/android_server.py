@@ -22,6 +22,10 @@ def start(app_root: str, port: int = 8765):
 
     os.environ["KHARIDINO_ANDROID_LOCAL"] = "1"
     os.environ["FLASK_DEBUG"] = "0"
+    # The user selected sandbox checkout for the Android test build only.
+    # Never point this embedded build at a live payment provider.
+    os.environ["PAYMENT_TEST_MODE"] = "1"
+    os.environ["PAYMENT_PROVIDER"] = "test"
     sys.path.insert(0, str(root))
     os.chdir(str(root))
 

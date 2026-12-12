@@ -56,6 +56,7 @@ val prepareKharidinoWebsiteAssets by tasks.registering(Sync::class) {
             "checkout_marketplace_adjustments.py",
             "seller_staff.py",
             "seller_fulfillment.py",
+            "shipping_carriers.py",
             "marketplace_fulfillment.py",
             "commerce_runtime.py",
             "profile_extensions.py",

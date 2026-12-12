@@ -44,7 +44,7 @@
             <select name="facet_{{ facet.key }}">
               <option value="">همه موارد</option>
               {% for option in facet.options %}
-              <option value="{{ option }}" {% if selected_facets|default({}).get(facet.key) == option %}selected{% endif %}>{{ option }}</option>
+              <option value="{{ option }}" {% if (selected_facets|default({})).get(facet.key) == option %}selected{% endif %}>{{ option }}</option>
               {% endfor %}
             </select>
           </label>
